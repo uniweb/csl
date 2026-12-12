@@ -359,6 +359,13 @@ function generateBibliography(bibNode, ctx) {
 
   ctx.reach.punctuation = true
 
+  // _normalizePunctuation sees punctuation and spaces through the PUA tokens between them. Every
+  // variable is wrapped in a semantic span, its affixes inside, so two elements' affixes and
+  // delimiters meet across a span's close and the next one's open, which carries its class.
+  // ⛔ Its token pattern took U+E020-E022 one character at a time, never an open's class, and its
+  // space collapse (/ +/) took no tokens at all: a delimiter's ", " and IEEE's year prefix " ", for a
+  // conference paper with no month, printed "Academic Press,  2021" (citeproc-js: "Academic Press,
+  // 2021").
   return `export function bibliography(item, ctx = {}) {
   ctx = { ...ctx, _secOpts: BIB_NAME_OPTS, _L: _locale(ctx)${ctx.hasSubst ? ', _sup: new Map(), _ns: new Set()' : ''} }
 ${body.code}
@@ -398,8 +405,10 @@ function _extractLinks(item) {
 
 function _normalizePunctuation(str, L) {
   if (!str) return ''
-  // F matches PUA tokens (formatting U+E000-E007 and semantic U+E020-E022) that may appear between dots
-  const F = '[\\uE000-\\uE007\\uE020-\\uE022]*'
+  // T matches one PUA token: a formatting mark (U+E000-E007), a semantic span's close (U+E022), or
+  // its open, which carries the span's class (U+E020 class U+E021); F, any run of them
+  const T = '[\\uE000-\\uE007\\uE022]|\\uE020[^\\uE021]*\\uE021'
+  const F = '(?:' + T + ')*'
   // The locale's punctuation-in-quote: a period or comma after a closing quote (one of L.Q) moves
   // inside it, and one that then follows the quote's own ending (\`Why?.”\`, \`A study..”\`) is dropped
   if (L.q) {
@@ -410,7 +419,14 @@ function _normalizePunctuation(str, L) {
   return str
     .replace(new RegExp('([.!?])(' + F + ')\\\\. ', 'g'), '$1$2 ')
     .replace(new RegExp('\\\\.(' + F + ')\\\\.', 'g'), '.$1')
-    .replace(/ +/g, ' ')
+    // Spaces with only tokens between them are one space, after the tokens that close and before
+    // those that open: ", " then " 2021" in a span is ", <span class="csl-issued">2021</span>"
+    .replace(new RegExp(' (?: |' + T + ')*', 'g'), (run) => {
+      if (run.indexOf(' ', 1) < 0) return run
+      const tokens = run.replace(/ /g, '')
+      const close = /^[\\uE001\\uE003\\uE005\\uE007\\uE022]*/.exec(tokens)[0]
+      return close + ' ' + tokens.slice(close.length)
+    })
     .trim()
 }
 ${sortCode}`

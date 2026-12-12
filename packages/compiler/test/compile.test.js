@@ -250,6 +250,67 @@ describe('substitution', () => {
   })
 })
 
+// Where two elements meet, a space twice is one space and a period twice one period, as citeproc-js
+// has them. Every variable is in a semantic span with its affixes inside, so they meet across the
+// span's close and the next one's open, which carries its class. ⛔ Spaces were made one only side
+// by side, and periods seen only across a close: "Pub,  2021", "Pub  C", "Pub.. C".
+describe('where two elements meet', () => {
+  const style = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Junction Test</title><id>junction</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography>
+    <layout>
+      <choose>
+        <if type="paper-conference">
+          <group delimiter=", ">
+            <text variable="publisher"/>
+            <date variable="issued">
+              <date-part name="month" form="short"/>
+              <date-part name="year" prefix=" "/>
+            </date>
+          </group>
+        </if>
+        <else-if type="book">
+          <text variable="publisher" suffix=" "/>
+          <text variable="container-title" prefix=" " font-style="italic"/>
+        </else-if>
+        <else>
+          <text variable="publisher" suffix="."/>
+          <text variable="container-title" prefix=". "/>
+        </else>
+      </choose>
+    </layout>
+  </bibliography>
+</style>`
+  let s
+
+  beforeAll(async () => {
+    s = await compileAndEval(style)
+  })
+
+  // A delimiter's ", " and a date part's prefix " ", its earlier part missing (IEEE's conference papers)
+  it('makes a delimiter\'s space and a prefix\'s one space, outside the spans', () => {
+    const paper = { type: 'paper-conference', publisher: 'Pub', issued: { 'date-parts': [[2021]] } }
+    expect(s.bibliography(paper).text).toBe('Pub, 2021')
+    expect(s.bibliography(paper).html).toBe('<div class="csl-entry"><span class="csl-publisher">Pub</span>, <span class="csl-issued">2021</span></div>')
+    expect(s.bibliography({ ...paper, issued: { 'date-parts': [[2021, 12]] } }).text).toBe('Pub, Dec. 2021')
+  })
+
+  // A suffix's space and the next element's prefix space, across a close, an open and an italic
+  it('makes a suffix\'s space and a prefix\'s one space, between the spans', () => {
+    const book = { type: 'book', publisher: 'Pub', 'container-title': 'C' }
+    expect(s.bibliography(book).text).toBe('Pub C')
+    expect(s.bibliography(book).html).toBe('<div class="csl-entry"><span class="csl-publisher">Pub</span> <span class="csl-container-title"><i>C</i></span></div>')
+    // A value's own spaces are one, as they were
+    expect(s.bibliography({ ...book, 'container-title': 'C  D' }).text).toBe('Pub C D')
+  })
+
+  it('makes a suffix\'s period and a prefix\'s one period, across the next span\'s open', () => {
+    expect(s.bibliography({ type: 'report', publisher: 'Pub', 'container-title': 'C' }).text).toBe('Pub. C')
+  })
+})
+
 describe('the style\'s notice', () => {
   it('opens a compiled module with the style\'s title, link, authors and rights, kept by minifiers', () => {
     const { code } = compile(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))

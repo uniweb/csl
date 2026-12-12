@@ -230,7 +230,7 @@ Semantic spans encode per-variable CSS classes: `\uE020author\uE021John Smith\uE
 - `stripFormatting(str)` — removes all PUA tokens (formatting + semantic) for clean plain text
 - `applyTextCase(str, textCase)` — unified runtime text-case transform with nocase span protection. All CSL text-case values routed through this single function.
 - `stripNocaseSpans(str)` — removes `<span class="nocase">...</span>` tags without any case transform. Used for variable values that pass through without text-case.
-- Punctuation normalization (`_normalizePunctuation`) is PUA-aware — won't break on tokens between dots. The F pattern includes ranges `\uE000-\uE007` and `\uE020-\uE022`.
+- Punctuation normalization (`_normalizePunctuation`) is PUA-aware: it sees punctuation and spaces through the tokens between them, a formatting mark (`\uE000-\uE007`), a semantic close (`\uE022`), or a semantic open taken whole with its class (`\uE020[^\uE021]*\uE021`). Every variable's affixes are inside its span, so two elements meet across a close and the next one's open: a period twice is one period, and spaces with only tokens between them are one space, set after the tokens that close and before those that open (`, <span class="csl-issued">2021</span>`).
 
 ## HTML Escaping
 

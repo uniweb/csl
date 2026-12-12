@@ -203,6 +203,20 @@ describe('IEEE', () => {
     expect(bib.text).toContain('New York')
   })
 
+  // A conference paper's year has a space before it, for its month: with no month, that space and
+  // the group's ", " are one space. ⛔ They were two, "Academic Press,  2021", and the year's span
+  // began with a space.
+  it('formats a conference paper with no month with one space before the year', () => {
+    const paper = {
+      type: 'paper-conference', title: 'A paper', author: [{ family: 'Smith', given: 'Jane' }],
+      'container-title': 'Proceedings of the Rehabilitation Conference', publisher: 'Academic Press', page: '45-52', 'citation-number': '3',
+    }
+    const noMonth = style.bibliography({ ...paper, issued: { 'date-parts': [[2021]] } })
+    expect(noMonth.text).toBe('[3] J. Smith, \u201cA paper,\u201d in Proceedings of the Rehabilitation Conference, Academic Press, 2021, pp. 45-52.')
+    expect(noMonth.html).toContain('<span class="csl-publisher">Academic Press</span>, <span class="csl-issued">2021</span>, pp.')
+    expect(style.bibliography({ ...paper, issued: { 'date-parts': [[2021, 6]] } }).text).toContain('Academic Press, Jun. 2021, pp. 45-52.')
+  })
+
   it('generates numeric citations', () => {
     const cit = style.citation([{ item: article }])
     expect(cit.text).toBe('[1]')
@@ -802,6 +816,14 @@ describe('ABNT (Associação Brasileira de Normas Técnicas)', () => {
     expect(bib.text).toContain('SMITH')
     expect(bib.text).toContain('JONES')
     expect(bib.text).toContain('Nature Neuroscience')
+  })
+
+  // The volume's prefix " v. " and the issue's " n. " follow a group's ", ": one space each.
+  // ⛔ Two: "Nature Neuroscience,  v. 27,  n. 3".
+  it('formats article-journal with one space after each comma', () => {
+    const bib = style.bibliography(article)
+    expect(bib.text).toBe('SMITH, John Andrew; JONES, Barbara Carol. Neural correlates of consciousness. Nature Neuroscience, v. 27, n. 3, p. 45-67, 2024.')
+    expect(bib.html).toContain('<b>Nature Neuroscience</b></span>, <span class="csl-volume">v. 27</span>, <span class="csl-issue">n. 3</span>')
   })
 
   it('formats book bibliography', () => {
