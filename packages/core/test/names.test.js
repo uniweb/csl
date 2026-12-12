@@ -236,3 +236,79 @@ describe('formatNames', () => {
     })).toBe('SMITH')
   })
 })
+
+// A name's parts go where CSL puts them ("Name-part Order"): the suffix after the given name when
+// the name is inverted, the dropping particle with the given name, and neither in the short form.
+// ⛔ Both were part of the family name, where they stayed: "King Jr., M. L.", "von Humboldt,
+// Alexander", "(King Jr., 2001)"; the family name-part's formatting took them with it.
+describe('a name\'s parts', () => {
+  const king = { family: 'King', given: 'Martin Luther', suffix: 'Jr.' }
+  const humboldt = { family: 'Humboldt', given: 'Alexander', 'dropping-particle': 'von', suffix: 'Jr.' }
+  const gogh = { family: 'Gogh', given: 'Vincent', 'non-dropping-particle': 'van', suffix: 'III' }
+
+  it('puts the suffix after the given name, and the sort separator before it, when inverted', () => {
+    expect(formatNames([king], { nameAsSortOrder: 'all' })).toBe('King, Martin Luther, Jr.')
+    expect(formatNames([king], { nameAsSortOrder: 'all', initializeWith: '. ' })).toBe('King, M. L., Jr.')
+    expect(formatNames([gogh], { nameAsSortOrder: 'all' })).toBe('van Gogh, Vincent, III')
+    expect(formatNames([{ family: 'King', suffix: 'Jr.' }], { nameAsSortOrder: 'all' })).toBe('King, Jr.')
+  })
+
+  it('puts the suffix after the family name, with a comma when the name has comma-suffix', () => {
+    expect(formatNames([king])).toBe('Martin Luther King Jr.')
+    expect(formatNames([{ ...king, 'comma-suffix': true }])).toBe('Martin Luther King, Jr.')
+    expect(formatNames([{ ...king, 'comma-suffix': true }], { nameAsSortOrder: 'all' })).toBe('King, Martin Luther, Jr.')
+  })
+
+  it('puts the dropping particle after the given name when inverted, and the non-dropping one before the family name', () => {
+    expect(formatNames([humboldt])).toBe('Alexander von Humboldt Jr.')
+    expect(formatNames([humboldt], { nameAsSortOrder: 'all' })).toBe('Humboldt, Alexander von, Jr.')
+    expect(formatNames([{ family: 'Humboldt', 'dropping-particle': 'von' }], { nameAsSortOrder: 'all' })).toBe('Humboldt, von')
+    expect(formatNames([{ family: 'Meer', given: 'Gerard', 'dropping-particle': 'van', 'non-dropping-particle': 'der' }])).toBe('Gerard van der Meer')
+  })
+
+  it('makes the short form the family name and its non-dropping particle', () => {
+    expect(formatNames([gogh, humboldt, king], { form: 'short', and: 'text', andTerm: 'and' })).toBe('van Gogh, Humboldt, and King')
+  })
+
+  it('joins a particle that ends in an apostrophe or a hyphen with no space, but Italian de\'', () => {
+    const alembert = { family: 'Alembert', given: 'Jean', 'non-dropping-particle': 'd\u2019' }
+    expect(formatNames([alembert])).toBe('Jean d\u2019Alembert')
+    expect(formatNames([alembert], { nameAsSortOrder: 'all' })).toBe('d\u2019Alembert, Jean')
+    expect(formatNames([{ family: 'One', given: 'Alan', 'non-dropping-particle': 'al-' }], { form: 'short' })).toBe('al-One')
+    expect(formatNames([{ family: 'Urbino', given: 'Raffaello', 'dropping-particle': "d'" }])).toBe("Raffaello d'Urbino")
+    expect(formatNames([{ family: 'Medici', given: 'Lorenzo', 'non-dropping-particle': "de'" }])).toBe("Lorenzo de' Medici")
+  })
+
+  it('writes a name in a script that puts the family name first that way, with no space', () => {
+    const mao = { family: '毛', given: '泽东' }
+    expect(formatNames([mao])).toBe('毛泽东')
+    expect(formatNames([mao], { nameAsSortOrder: 'all', initializeWith: '. ' })).toBe('毛泽东')
+    expect(formatNames([mao], { form: 'short' })).toBe('毛')
+    // ⛔ "泽东 毛", and "毛, 泽." with initials
+  })
+
+  it('writes a given name alone whole, with nothing before it', () => {
+    expect(formatNames([{ given: 'Plato' }], { nameAsSortOrder: 'all', initializeWith: '. ' })).toBe('Plato')
+    // ⛔ ", P."
+  })
+
+  // The family name-part's formatting covers the non-dropping particle; the given's, the dropping
+  // particle; nothing formats the suffix. A literal name takes the family's.
+  it('formats each part with its own name-part, and not the suffix', () => {
+    const upper = { nameParts: [{ name: 'family', textCase: 'uppercase' }] }
+    expect(formatNames([{ family: 'Doe', given: 'John', 'dropping-particle': 'de', 'non-dropping-particle': 'la' }], { ...upper, nameAsSortOrder: 'all' })).toBe('LA DOE, John de')
+    expect(formatNames([king], { ...upper, nameAsSortOrder: 'all' })).toBe('KING, Martin Luther, Jr.')
+    expect(formatNames([{ literal: 'World Health Organization' }], upper)).toBe('WORLD HEALTH ORGANIZATION')
+    // ⛔ "DE LA DOE, John", "KING JR., Martin Luther", "World Health Organization"
+  })
+
+  // A name-part's affixes enclose its part: the family's, the particles before it and, when the
+  // name is not inverted, the suffix; the given's, the particles after it when it is.
+  it('puts each name-part\'s affixes around its part', () => {
+    const nameParts = [{ name: 'family', prefix: '[', suffix: ']' }, { name: 'given', prefix: '<', suffix: '>' }]
+    expect(formatNames([humboldt], { nameParts })).toBe('<Alexander> [von Humboldt Jr.]')
+    expect(formatNames([humboldt], { nameParts, nameAsSortOrder: 'all' })).toBe('[Humboldt], <Alexander von>, Jr.')
+    expect(formatNames([{ family: 'Doe', given: 'John' }], { nameParts: [{ name: 'given', suffix: '\u00a0' }] })).toBe('John\u00a0Doe')
+    // ⛔ They were not printed: "Alexander von Humboldt Jr."
+  })
+})

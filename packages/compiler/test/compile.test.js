@@ -311,6 +311,32 @@ describe('where two elements meet', () => {
   })
 })
 
+describe('name-parts', () => {
+  const style = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Name-part Test</title><id>name-part</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography>
+    <layout>
+      <names variable="author">
+        <name name-as-sort-order="all">
+          <name-part name="family" text-case="uppercase" prefix="(" suffix=")"/>
+          <name-part name="given" text-decoration="underline"/>
+        </name>
+      </names>
+    </layout>
+  </bibliography>
+</style>`
+
+  // A name-part's affixes and underline reach the formatter. ⛔ Only its case and font did.
+  it('prints a name-part\'s affixes and underline', async () => {
+    const s = await compileAndEval(style)
+    const bib = s.bibliography({ type: 'book', author: [{ family: 'Humboldt', given: 'Alexander', 'dropping-particle': 'von' }] })
+    expect(bib.text).toBe('(HUMBOLDT), Alexander von')
+    expect(bib.html).toBe('<div class="csl-entry"><span class="csl-author">(HUMBOLDT), <span class="csl-ul">Alexander</span> <span class="csl-ul">von</span></span></div>')
+  })
+})
+
 describe('the style\'s notice', () => {
   it('opens a compiled module with the style\'s title, link, authors and rights, kept by minifiers', () => {
     const { code } = compile(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))
@@ -401,6 +427,20 @@ describe('compile APA', () => {
     expect(bib.text).toContain('In T. Williams')
     expect(bib.text).toContain('pp.')
     expect(bib.text).toContain('Academic Press')
+  })
+
+  // An inverted name's suffix follows its given name, and so does its dropping particle (CSL).
+  // ⛔ Both stayed with the family name: "King Jr., M. L., & von Humboldt, A." and "(King Jr. & von Humboldt, 2001)".
+  it('inverts a name with a suffix or a dropping particle as CSL orders its parts', () => {
+    const item = {
+      type: 'book',
+      title: 'Letters on science',
+      author: [{ family: 'King', given: 'Martin Luther', suffix: 'Jr.' }, { family: 'Humboldt', given: 'Alexander', 'dropping-particle': 'von' }],
+      issued: { 'date-parts': [[2001]] },
+      publisher: 'Particle Press',
+    }
+    expect(style.bibliography(item).text).toBe('King, M. L., Jr., & Humboldt, A. von. (2001). Letters on science. Particle Press.')
+    expect(style.citation([{ item }]).text).toBe('(King & Humboldt, 2001)')
   })
 
   it('returns structured parts', () => {

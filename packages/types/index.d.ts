@@ -56,6 +56,8 @@ export interface CslName {
   suffix?: string
   'non-dropping-particle'?: string
   'dropping-particle'?: string
+  /** A comma before the suffix when the name is not inverted: "Martin Luther King, Jr." */
+  'comma-suffix'?: boolean
   /** Corporate/institutional author (used as-is, not parsed into family/given) */
   literal?: string
 }
@@ -488,7 +490,9 @@ export interface NameFormatConfig {
   sortSeparator?: string
   andTerm?: string
   etAlTerm?: string
-  nameParts?: Array<{ name: string; textCase?: string; fontStyle?: string; fontWeight?: string }>
+  form?: 'long' | 'short' | 'count'
+  /** A name-part's formatting and affixes: "family" covers the non-dropping particle, "given" the dropping one */
+  nameParts?: Array<{ name: string; textCase?: string; fontStyle?: string; fontWeight?: string; fontVariant?: string; textDecoration?: string; prefix?: string; suffix?: string }>
   _disambig?: DisambiguationContext
 }
 

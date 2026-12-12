@@ -826,6 +826,17 @@ describe('ABNT (Associação Brasileira de Normas Técnicas)', () => {
     expect(bib.html).toContain('<b>Nature Neuroscience</b></span>, <span class="csl-volume">v. 27</span>, <span class="csl-issue">n. 3</span>')
   })
 
+  // The family name-part's uppercase takes a literal name (an institution's) too, as ABNT has it;
+  // not a name's suffix, nor its dropping particle, which follows the given name (CSL).
+  // ⛔ "World Health Organization." and "KING JR., Martin Luther; VON HUMBOLDT, Alexander."
+  it('prints an institution in uppercase, and a suffix and a dropping particle after the given name', () => {
+    const report = { type: 'report', title: 'World health statistics', author: [{ literal: 'World Health Organization' }], issued: { 'date-parts': [[2022]] }, publisher: 'WHO Press', 'publisher-place': 'Geneva' }
+    expect(style.bibliography(report).text).toBe('WORLD HEALTH ORGANIZATION. World health statistics. Geneva: WHO Press, 2022.')
+    const letters = { type: 'book', title: 'Letters on science', author: [{ family: 'King', given: 'Martin Luther', suffix: 'Jr.' }, { family: 'Humboldt', given: 'Alexander', 'dropping-particle': 'von' }], issued: { 'date-parts': [[2001]] }, publisher: 'Particle Press' }
+    expect(style.bibliography(letters).text).toBe('KING, Martin Luther, Jr.; HUMBOLDT, Alexander von. Letters on science. [S.l.]: Particle Press, 2001.')
+    expect(style.citation([{ item: letters }]).text).toBe('(King; Humboldt, 2001)')
+  })
+
   it('formats book bibliography', () => {
     const bib = style.bibliography(book)
     expect(bib.text).toContain('NORMAN')

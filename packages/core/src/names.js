@@ -90,15 +90,8 @@ export function formatNames(names, config = {}) {
       }
     }
 
-    // form="short" — family name only
-    if (nameForm === 'short') {
-      if (name.literal) return name.literal
-      let family = buildFamilyWithParticles(name)
-      family = applyNamePartFormatting(family, 'family', nameParts)
-      return family
-    }
-
     return formatSingleName(name, {
+      form: nameForm,
       initialize: nameInit,
       initializeWith: nameInitWith,
       nameAsSortOrder,
@@ -161,70 +154,107 @@ export function formatNames(names, config = {}) {
   return init.join(delimiter) + sep + last
 }
 
+// A family name with a letter of a script that writes the given name first (Latin, Greek,
+// Cyrillic, Hebrew, Arabic, Thai) follows the given name; one with none (Chinese, Japanese,
+// Korean) comes before it
+const GIVEN_FIRST = /[0-9A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u052F\u0590-\u05FF\u0600-\u06FF\u0E01-\u0E5B\u1E00-\u1FFF]/
+
 /**
- * Format a single name.
+ * Format a single name, its parts in the order CSL gives them ("Name-part Order"):
+ *
+ *   long      Vincent van Gogh III, Alexander von Humboldt Jr., Martin Luther King, Jr.
+ *   inverted  van Gogh, Vincent, III; Humboldt, Alexander von, Jr.
+ *   short     van Gogh; Humboldt
+ *
+ * The dropping particle goes with the given name and the non-dropping particle with the family
+ * name: each takes that name-part's formatting, and its affixes enclose them. The family's
+ * affixes also enclose the suffix when the name is not inverted; nothing formats the suffix.
+ * A particle that ends in an apostrophe or a hyphen meets what follows with no space
+ * (d'Alembert, al-One), but for Italian de' (de' Medici).
+ *
+ * A name in a script that writes the family name first is its family name then its whole given
+ * name, with no space between them (毛泽东, short 毛); a given name in a script that writes it
+ * first follows a space, and is initialized as any other (毛 Z.). Such a name, a literal name and
+ * a given name alone take their name-parts' formatting but not their affixes, and a given name
+ * alone is not initialized ("Plato" stays whole), as in citeproc-js.
  */
 function formatSingleName(name, opts) {
-  const { initialize, initializeWith, nameAsSortOrder, sortSeparator = ', ', index, nameParts = [] } = opts
-
-  // Literal names (institutional, etc.)
-  if (name.literal) return name.literal
-
-  let family = buildFamilyWithParticles(name)
-  let given = name.given || ''
-
+  const { form = 'long', initialize, initializeWith, nameAsSortOrder, sortSeparator = ', ', index, nameParts = [] } = opts
+  const familyPart = nameParts.find((np) => np.name === 'family')
+  const givenPart = nameParts.find((np) => np.name === 'given')
+  const asFamily = (str) => applyNamePartFormatting(str, familyPart)
+  const asGiven = (str) => applyNamePartFormatting(str, givenPart)
   // Initialize given names (e.g., "John Andrew" → "J. A.")
   // initializeWith can be "" (empty string) for styles like Vancouver → "JA"
-  if (initialize && initializeWith != null && given) {
-    given = initializeGiven(given, initializeWith)
+  const initials = (str) => initialize && initializeWith != null && str ? initializeGiven(str, initializeWith) : str
+
+  // A literal name (an institution's) is formatted as a family name
+  if (name.literal) return asFamily(name.literal)
+
+  const given = name.given || ''
+  if (!name.family) return form === 'short' ? '' : asGiven(given)
+
+  const family = asFamily(name.family)
+  if (!GIVEN_FIRST.test(name.family)) {
+    if (form === 'short' || !given) return family
+    if (!GIVEN_FIRST.test(given.charAt(0))) return family + asGiven(given)
+    return family + ' ' + asGiven(initials(given))
   }
 
-  // Apply name-part formatting (text-case, font formatting)
-  family = applyNamePartFormatting(family, 'family', nameParts)
-  given = applyNamePartFormatting(given, 'given', nameParts)
+  const ndpRaw = name['non-dropping-particle'] || ''
+  const dpRaw = name['dropping-particle'] || ''
+  const ndp = asFamily(ndpRaw)
+  const dp = asGiven(dpRaw)
+  const suffix = name.suffix || ''
+  // The non-dropping particle and the family name: "van Gogh"
+  const familyName = ndp ? ndp + glue(ndpRaw) + family : family
 
-  if (!given) return family
+  if (form === 'short') return affix(familyName, familyPart)
 
-  // Determine sort order (inverted: "Family, Given" vs. normal: "Given Family")
+  const givenName = asGiven(initials(given))
   const invert = nameAsSortOrder === 'all' ||
     (nameAsSortOrder === 'first' && index === 0)
 
-  if (invert) {
-    return family + sortSeparator + given
+  if (!invert) {
+    const last = (dp ? dp + (ndp ? ' ' : glue(dpRaw)) : '') + familyName +
+      (suffix ? (name['comma-suffix'] ? ', ' : ' ') + suffix : '')
+    const first = affix(givenName, givenPart)
+    const second = affix(last, familyPart)
+    if (!first || !second) return first || second
+    // A given name whose name-part suffix ends in a space (a no-break one, say) takes no other
+    return first + (/\s$/.test(first) ? '' : ' ') + second
   }
-  return given + ' ' + family
+
+  const first = affix(familyName, familyPart)
+  const second = affix([givenName, dp].filter(Boolean).join(' '), givenPart)
+  return [first, second, suffix].filter(Boolean).join(sortSeparator)
 }
 
 /**
- * Build family name with particles.
- * E.g., { family: 'Beethoven', 'non-dropping-particle': 'van' } → 'van Beethoven'
+ * What follows a particle: nothing after an apostrophe or a hyphen ("d'Alembert"), but for
+ * Italian de' ("de' Medici"); a space after anything else ("van Gogh").
  */
-function buildFamilyWithParticles(name) {
-  let family = name.family || ''
-  const ndp = name['non-dropping-particle']
-  const dp = name['dropping-particle']
-  const suffix = name.suffix
-
-  if (ndp) family = ndp + ' ' + family
-  if (dp) family = dp + ' ' + family
-  if (suffix) family = family + ' ' + suffix
-
-  return family
+function glue(particle) {
+  return /['\u2019\u02BC-]$/.test(particle) && !/^de['\u2019\u02BC]$/.test(particle) ? '' : ' '
 }
 
 /**
- * Apply name-part formatting (text-case and font formatting) to a name part.
+ * A name-part's affixes around what it encloses, when that is not empty.
+ */
+function affix(str, part) {
+  if (!str || !part) return str
+  return (part.prefix ?? '') + str + (part.suffix ?? '')
+}
+
+/**
+ * Apply a name-part's formatting (text-case and font formatting) to a name part.
  *
  * @param {string} str - The name part string
- * @param {string} partName - 'family' or 'given'
- * @param {Array} nameParts - Array of name-part configs
+ * @param {object} [cfg] - The name-part's config: { name, textCase, fontStyle, ... }
  * @returns {string} Formatted name part
  */
-function applyNamePartFormatting(str, partName, nameParts) {
-  if (!str || !nameParts || nameParts.length === 0) return str
-
-  const cfg = nameParts.find(np => np.name === partName)
-  if (!cfg) return str
+function applyNamePartFormatting(str, cfg) {
+  if (!str || !cfg) return str
 
   // Apply text-case
   if (cfg.textCase === 'uppercase') str = str.toUpperCase()
@@ -236,6 +266,7 @@ function applyNamePartFormatting(str, partName, nameParts) {
   if (cfg.fontStyle === 'italic') str = '\uE000' + str + '\uE001'
   if (cfg.fontWeight === 'bold') str = '\uE002' + str + '\uE003'
   if (cfg.fontVariant === 'small-caps') str = '\uE004' + str + '\uE005'
+  if (cfg.textDecoration === 'underline') str = '\uE006' + str + '\uE007'
 
   return str
 }

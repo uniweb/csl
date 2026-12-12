@@ -44,10 +44,10 @@ formatNames(
 // → "J. Smith and J. Doe"
 
 formatNames(
-  [{ family: 'de la Cruz', given: 'Maria', 'non-dropping-particle': 'de la' }],
-  { nameAsSortOrder: 'all', sortSeparator: ', ' }
+  [{ family: 'Cruz', given: 'Maria', 'non-dropping-particle': 'de la' }, { family: 'King', given: 'Martin Luther', suffix: 'Jr.' }],
+  { nameAsSortOrder: 'all', sortSeparator: ', ', delimiter: '; ' }
 )
-// → "de la Cruz, Maria"
+// → "de la Cruz, Maria; King, Martin Luther, Jr."
 ```
 
 **Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `nameAsSortOrder`, `sortSeparator`, `nameParts`, `form`.

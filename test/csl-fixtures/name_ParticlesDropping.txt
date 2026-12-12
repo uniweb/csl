@@ -5,7 +5,7 @@ bibliography
 
 >>===== RESULT =====>>
 <div class="csl-bib-body">
-  <div class="csl-entry">de Cervantes, Miguel</div>
+  <div class="csl-entry">Cervantes, Miguel de</div>
 </div>
 <<===== RESULT =====<<
 
