@@ -557,6 +557,19 @@ describe('citation sort', () => {
     expect(s.citationSort(book('Zeta', 2019), book('Adams', 2018), {})).toBeGreaterThan(0)
   })
 
+  // A sort key has no year suffix, as in citeproc-js: the registry gives the suffixes in the
+  // bibliography's order. ⛔ "2020a; 2020b": the suffix sorted the cites
+  it('sorts by a macro without its year suffix', async () => {
+    const years = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Year Sort Test</title><id>ysort</id></info>
+  <macro name="year"><date variable="issued"><date-part name="year"/></date><text variable="year-suffix"/></macro>
+  <citation><sort><key macro="year"/></sort><layout delimiter="; "><text macro="year"/></layout></citation>
+</style>`)
+    const cites = ['b', 'a'].map((suffix) => ({ item: { type: 'book', issued: { 'date-parts': [[2020]] }, 'year-suffix': suffix } }))
+    expect(years.citation(cites).text).toBe('2020b; 2020a')
+  })
+
   // Cites its keys do not tell apart keep the order they are given in, each with its own locator
   it('keeps the order of cites its keys do not tell apart', () => {
     const cites = [{ item: book('Zeta', 2019), locator: '2' }, { item: book('Adams', 2018) }, { item: book('Zeta', 2019), locator: '1' }]

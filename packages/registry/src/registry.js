@@ -532,16 +532,27 @@ export function createRegistry(style, options = {}) {
    * Assign year-suffix letters (a, b, c, ...) to items that share the same
    * author+year combination. Sets `item['year-suffix']` on affected items.
    * Only active when the style has `disambiguate-add-year-suffix="true"`.
+   *
+   * The letters follow the bibliography's order (CSL): its sort keys, rendered without the
+   * suffixes, decide which work is "a". After "z" come "aa", "ab", ... (CSL).
+   * ⛔ They followed the order the items were added in: Jane Smith's "Second thoughts" (2020),
+   * added first, was 2020a, and APA's bibliography listed "Smith, J. (2020b). After the fact."
+   * before it.
    */
   function assignYearSuffixes() {
     const useYearSuffix = style.meta?.disambiguateAddYearSuffix === true
     if (!useYearSuffix) return
 
-    // Group items by author-year key
+    let items = itemOrder.map(id => itemsById.get(id)).filter(Boolean)
+    for (const item of items) delete item['year-suffix']
+    if (style.bibliographySort) {
+      const ctx = withLocale({})
+      items = [...items].sort((a, b) => style.bibliographySort(a, b, ctx))
+    }
+
+    // Group items by author-year key, in the bibliography's order
     const groups = new Map()
-    for (const id of itemOrder) {
-      const item = itemsById.get(id)
-      if (!item) continue
+    for (const item of items) {
       const key = authorYearKey(item)
       if (!key) continue
       if (!groups.has(key)) groups.set(key, [])
@@ -549,15 +560,9 @@ export function createRegistry(style, options = {}) {
     }
 
     // Assign suffixes to groups with >1 item
-    for (const [, items] of groups) {
-      if (items.length <= 1) {
-        // Single item — clear any stale suffix
-        delete items[0]['year-suffix']
-        continue
-      }
-      for (let i = 0; i < items.length; i++) {
-        items[i]['year-suffix'] = String.fromCharCode(97 + i) // a, b, c, ...
-      }
+    for (const [, group] of groups) {
+      if (group.length <= 1) continue
+      group.forEach((item, i) => { item['year-suffix'] = yearSuffix(i) })
     }
   }
 
@@ -748,6 +753,18 @@ function escapeForHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+}
+
+/**
+ * The year suffix of the i-th work (from 0): "a" to "z", then "aa", "ab", ..., "az", "ba" (CSL)
+ */
+function yearSuffix(i) {
+  let s = ''
+  for (i += 1; i > 0; i = Math.floor(i / 26)) {
+    i -= 1
+    s = String.fromCharCode(97 + (i % 26)) + s
+  }
+  return s
 }
 
 /**

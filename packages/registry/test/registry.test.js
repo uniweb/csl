@@ -285,6 +285,29 @@ describe('year-suffix disambiguation', () => {
     expect(item1['year-suffix']).toBeUndefined()
     expect(item2['year-suffix']).toBeUndefined()
   })
+
+  // CSL: the suffixes follow the bibliography's order, APA's by title here, whatever order the items
+  // were added in. As citeproc-js gives them. ⛔ "Second thoughts", added first, was 2020a, and the
+  // bibliography listed "Smith, J. (2020b). After the fact." first.
+  it('gives the suffixes in the bibliography\'s order', () => {
+    const book = (id, title) => ({ id, type: 'book', title, author: [{ family: 'Smith', given: 'Jane' }], issued: { 'date-parts': [[2020]] }, publisher: 'Basic Books' })
+    const reg = createRegistry(style)
+    reg.addItems([book('yo-1', 'Second thoughts'), book('yo-2', 'After the fact'), book('yo-3', 'Middle matters')])
+    expect(reg.getBibliography().map((e) => e.text)).toEqual([
+      'Smith, J. (2020a). After the fact. Basic Books.',
+      'Smith, J. (2020b). Middle matters. Basic Books.',
+      'Smith, J. (2020c). Second thoughts. Basic Books.',
+    ])
+  })
+
+  // CSL: after "z", "aa", "ab", ... ⛔ "{" and "|" came after "z"
+  it('goes on with "aa" after "z"', () => {
+    const items = Array.from({ length: 28 }, (_, i) => ({ id: `yz-${i}`, type: 'book', title: `Work ${String(i).padStart(2, '0')}`, author: [{ family: 'Smith', given: 'Jane' }], issued: { 'date-parts': [[2020]] } }))
+    const reg = createRegistry(style)
+    reg.addItems(items)
+    reg.getBibliography()
+    expect(items.slice(24).map((item) => item['year-suffix'])).toEqual(['y', 'z', 'aa', 'ab'])
+  })
 })
 
 describe('cite collapsing (citation-number)', () => {

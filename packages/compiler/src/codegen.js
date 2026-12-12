@@ -691,6 +691,8 @@ function generateTextElement(node, ctx, indent) {
       const accessor = read.expr
       valueExpr = `(${accessor} != null && ${accessor} !== '' ? String(${accessor}) : '')`
     }
+    // A sort key has no year suffix, as in citeproc-js: the suffixes follow the bibliography's order
+    if (node.variable === 'year-suffix' && ctx.sorting) valueExpr = `(ctx._sort ? '' : ${valueExpr})`
     // For the groups around it: the variable rendered, or was called and rendered nothing. A year
     // suffix the registry has not given counts as neither (GROUPS).
     valueExpr = `_var(ctx, ${valueExpr}${node.variable === 'year-suffix' ? ', true' : ''})`
