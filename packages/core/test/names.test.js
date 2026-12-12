@@ -328,3 +328,35 @@ describe('a name\'s parts', () => {
     // ⛔ They were not printed: "Alexander von Humboldt Jr."
   })
 })
+
+describe('a name list as a sort key', () => {
+  const gogh = { family: 'Gogh', given: 'Vincent', 'non-dropping-particle': 'van', suffix: 'III' }
+  const humboldt = { family: 'Humboldt', given: 'Alexander', 'dropping-particle': 'von' }
+
+  // CSL, "Name-part Order": the family name, the particles, the given name, the suffix, each apart.
+  // With the non-dropping particle demoted (CSL's default), the family name alone comes first.
+  it('has each name\'s parts apart, in the order they sort in', () => {
+    expect(formatNames([gogh, humboldt], { sortKey: true })).toBe('Gogh|van|Vincent|III|Humboldt|von|Alexander|')
+    expect(formatNames([gogh, humboldt], { sortKey: true, demoteNonDroppingParticle: 'never' })).toBe('van Gogh||Vincent|III|Humboldt|von|Alexander|')
+    expect(formatNames([gogh], { sortKey: true, form: 'short' })).toBe('Gogh|van||')
+    expect(formatNames([{ family: 'Smith', given: 'John Andrew' }], { sortKey: true, initializeWith: '. ' })).toBe('Smith||J. A.|')
+  })
+
+  // A particle sorts without its apostrophe, a word of its own, as citeproc-js sorts it
+  it('sorts a particle without its apostrophe', () => {
+    expect(formatNames([{ family: 'Wander', given: 'William', 'non-dropping-particle': 'd\u2019' }], { sortKey: true, demoteNonDroppingParticle: 'never' })).toBe('d Wander||William|')
+  })
+
+  // CSL: a sort key has no "and" and no et-al term
+  it('has the names et-al leaves, without "and" or "et al."', () => {
+    const names = [{ family: 'Smith', given: 'Jo' }, { family: 'Doe', given: 'Al' }, { family: 'Roe', given: 'Bo' }]
+    expect(formatNames(names, { sortKey: true, and: 'text', andTerm: 'and' })).toBe('Smith||Jo||Doe||Al||Roe||Bo|')
+    expect(formatNames(names, { sortKey: true, etAlMin: 3, etAlUseFirst: 1 })).toBe('Smith||Jo|')
+  })
+
+  // A literal name as it is written, an article included, and a name with no family name by its
+  // given name: so citeproc-js sorts them, "The Lancet" under T and "Madonna" under M
+  it('sorts a literal name as written and a name with only a given name by it', () => {
+    expect(formatNames([{ literal: 'The Lancet' }, { given: 'Madonna' }], { sortKey: true })).toBe('The Lancet||||Madonna|||')
+  })
+})

@@ -268,7 +268,8 @@ Run all tests: `npx vitest run`.
 
 - A `<names>` element with several variables renders the first non-empty one only, not each of them.
 - `<text variable="..." form="short"/>` renders the long form: `title-short`, `container-title-short` and the other short forms are never read. APA cites a work with no author by its whole title, "(Anonymous Book of Things: A Subtitle, 2020)".
-- A bibliography sort key is a macro's rendered output, formatting and semantic markers included, compared by code unit: entries sort by their markers before their names. Chicago and MLA list authored works, then edited books, then works with no author; APA lists works with no author first and edited books last.
+- A citation's `<sort>` is not read: its cites print in the order given, "(Zeta, 2019; Adams, 2018)" in APA, whose sort puts Adams first. The registry orders a numeric style's cites by their numbers only.
+- The registry gives year suffixes in the order the items were added, where CSL gives them in the bibliography's: Jane Smith's "Second thoughts" (2020), added first, is 2020a, and the bibliography lists "Smith, J. (2020b). After the fact." before it.
 - A group's check runs each macro it calls and counts any output, a term's too: a group whose macro prints "In" and an empty variable is kept (CSL test suite, magic_SubsequentAuthorSubstituteNotFooled: "“Title.” In . London: …").
 - A citation does not move punctuation inside quotation marks as the locale says (`punctuation-in-quote`, as en-US has it); a bibliography does. APA cites an unsigned article as (“An Unsigned Report”, 2021), not (“An Unsigned Report,” 2021).
 - The registry adds no year suffix to cites that stay alike: two works with no author, the same title and year, cite as "(Anonymous, 2020)" twice in APA; in APSA, so do two works by the same authors in the same year, "(Jane Smith and Doe 2015)", with a given name added that does not tell them apart.

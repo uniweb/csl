@@ -490,6 +490,8 @@ export interface NameFormatConfig {
   sortSeparator?: string
   /** Where an inverted name has its non-dropping particle: after the given name with 'display-and-sort' (the default, CSL's) */
   demoteNonDroppingParticle?: 'never' | 'sort-only' | 'display-and-sort'
+  /** A sort key, not a display: each name's parts apart, by "|", in the order they sort in; no "and" nor et-al term */
+  sortKey?: boolean
   andTerm?: string
   etAlTerm?: string
   form?: 'long' | 'short' | 'count'
@@ -598,6 +600,24 @@ export declare function dateConfig(
   locale: ResolvedLocale,
   spec: { form?: string; dp?: string; delimiter?: string; parts?: DateFormatConfig['dateParts'] }
 ): DateFormatConfig
+
+/** A sort key: its value for an item, rendered in a context, and its direction, 1 ascending or -1 descending */
+export type SortKey = [(item: CslItem, ctx: Record<string, unknown>) => string, 1 | -1]
+
+/**
+ * Compare two items by sort keys, as a compiled style's bibliographySort does: the first key that
+ * tells them apart decides, an empty key sorts last, and keys compare word by word in the
+ * collation of `ctx._L.lang` (en-US without one), case, accents and punctuation aside
+ */
+export declare function compareByKeys(
+  a: CslItem,
+  b: CslItem,
+  keys: SortKey[],
+  ctx?: { _L?: { lang?: string } } & Record<string, unknown>
+): number
+
+/** A date's sort key, "120001200" for December 2000: the parts given (all three by default), zeros for the others; '' for no date or a literal one */
+export declare function dateSortKey(date: CslDate | undefined, parts?: Array<'year' | 'month' | 'day'>): string
 
 // ---------------------------------------------------------------------------
 // BibTeX I/O

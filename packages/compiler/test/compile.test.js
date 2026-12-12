@@ -362,6 +362,49 @@ describe('demote-non-dropping-particle', () => {
   })
 })
 
+describe('bibliography sort', () => {
+  const style = (keys) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Sort Test</title><id>sort</id></info>
+  <macro name="authors"><names variable="author"><name et-al-min="3" et-al-use-first="1"/></names></macro>
+  <citation><layout><text macro="authors"/></layout></citation>
+  <bibliography><sort>${keys}</sort><layout><group delimiter=". "><text macro="authors"/><date variable="issued"><date-part name="year"/></date></group></layout></bibliography>
+</style>`
+  const order = async (keys, items) => {
+    const s = await compileAndEval(style(keys))
+    return items.slice().sort((a, b) => s.bibliographySort(a, b, {})).map((item) => s.bibliography(item).text)
+  }
+  const book = (names, date) => ({
+    type: 'book',
+    author: names.map(([family, given]) => ({ family, given })),
+    ...(date ? { issued: { 'date-parts': [date] } } : {}),
+  })
+
+  // CSL: a name variable's key is its names, each family name first.
+  // ⛔ It was "[object Object]", one name before two whoever they were: Zed Smith, Adam Smith, Jo Doe.
+  it('sorts by a name variable\'s names, family name first', async () => {
+    const items = [book([['Smith', 'Zed']], [2009]), book([['Smith', 'Adam']]), book([['Doe', 'Jo']], [2010]), book([['Smith', 'Zed'], ['Doe', 'Jo']], [2010])]
+    expect(await order('<key variable="author"/>', items)).toEqual(['Jo Doe. 2010', 'Adam Smith', 'Zed Smith. 2009', 'Zed Smith, Jo Doe. 2010'])
+  })
+
+  // CSL: "Items with an empty sort key value are placed at the end of the sort, both for ascending
+  // and descending sorts". A year sorts before a month in it. ⛔ Ascending, an undated item came first.
+  it('puts an item with no date last, ascending or descending', async () => {
+    const items = [book([['Smith', 'Adam']]), book([['Doe', 'Jo']], [2010, 5]), book([['Smith', 'Zed']], [2010])]
+    expect(await order('<key variable="issued"/>', items)).toEqual(['Zed Smith. 2010', 'Jo Doe. 2010', 'Adam Smith'])
+    expect(await order('<key variable="issued" sort="descending"/>', items)).toEqual(['Jo Doe. 2010', 'Zed Smith. 2010', 'Adam Smith'])
+  })
+
+  // CSL: a key's names-min and names-use-first set the et-al of the names it renders, and a key has
+  // no et-al term: two authors sort as the first alone, then by the next key.
+  // ⛔ They were not read: Zed Smith and Al Adams (2010) sorted first, by the second author.
+  it('sorts by the names a key\'s names-min and names-use-first leave', async () => {
+    const items = [book([['Smith', 'Zed'], ['Adams', 'Al']], [2010]), book([['Smith', 'Zed'], ['Brown', 'Bo']], [2009])]
+    expect(await order('<key macro="authors" names-min="2" names-use-first="1"/><key variable="issued"/>', items))
+      .toEqual(['Zed Smith, Bo Brown. 2009', 'Zed Smith, Al Adams. 2010'])
+  })
+})
+
 describe('the style\'s notice', () => {
   it('opens a compiled module with the style\'s title, link, authors and rights, kept by minifiers', () => {
     const { code } = compile(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))

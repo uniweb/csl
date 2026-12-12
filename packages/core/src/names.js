@@ -20,6 +20,7 @@
  * @param {string} [config.sortSeparator=', '] - Separator in inverted names
  * @param {string} [config.demoteNonDroppingParticle='display-and-sort'] - 'never'|'sort-only'|'display-and-sort':
  *   with 'display-and-sort', an inverted name has its non-dropping particle after the given name
+ * @param {boolean} [config.sortKey] - A sort key, not a display: see nameSortKey
  * @param {string} [config.andTerm='and'] - Resolved locale "and" term
  * @param {string} [config.etAlTerm='et al.'] - Resolved locale "et-al" term
  * @param {Array} [config.nameParts] - Per-part formatting [{name:'family', textCase:'uppercase', ...}]
@@ -68,6 +69,15 @@ export function formatNames(names, config = {}) {
 
   // Handle form="count" — return number of names
   if (form === 'count') return String(displayNames.length)
+
+  // A sort key has the names apart, no "and" and no et-al term (CSL)
+  if (config.sortKey) {
+    return displayNames.map((name) => nameSortKey(name, {
+      form,
+      initials: (str) => initialize && initializeWith != null && str ? initializeGiven(str, initializeWith) : str,
+      demote: config.demoteNonDroppingParticle !== 'never',
+    })).join('|')
+  }
 
   // Disambiguation config (set by registry for name disambiguation)
   const disambig = config._disambig
@@ -236,6 +246,35 @@ function formatSingleName(name, opts) {
   const first = affix(demote ? family : familyName, familyPart)
   const second = affix([givenName, dp, demote ? ndp : ''].filter(Boolean).join(' '), givenPart)
   return [first, second, suffix].filter(Boolean).join(sortSeparator)
+}
+
+/**
+ * A name's sort key: its parts in the order they sort in (CSL, "Name-part Order"), each apart
+ * from the next by "|", which sorts before any letter and which a collation that sets punctuation
+ * aside keeps. The family name with its non-dropping particle, then the dropping particle, the
+ * given name and the suffix ("van Gogh|von|Vincent|III"); with the non-dropping particle demoted
+ * ("sort-only", "display-and-sort"), the family name alone, then both particles ("Gogh|van|...").
+ * A particle is a word of its own, without its apostrophe, as citeproc-js sorts it: d'Wander as
+ * "d Wander", before de' Frinkle. The short form has the family name and the non-dropping
+ * particle. Every name has the same four places, so a name alone sorts before the same name with
+ * others after it. A literal name sorts as it is written, an article at its start included ("The
+ * Lancet" under T), a name with no family name by its given name, and a name in a script that
+ * writes the family name first, as it is written: so citeproc-js sorts them.
+ */
+function nameSortKey(name, { form, initials, demote }) {
+  if (name.literal) return [name.literal, '', '', ''].join('|')
+  const family = name.family || ''
+  if (!family) return [name.given || '', '', '', ''].join('|')
+  const given = form === 'short' ? '' : name.given || ''
+  if (!GIVEN_FIRST.test(family)) return [family, '', given, ''].join('|')
+  const bare = (particle) => particle.replace(/['\u2019\u02BC]/g, '')
+  const ndp = bare(name['non-dropping-particle'] || '')
+  const dp = form === 'short' ? '' : bare(name['dropping-particle'] || '')
+  const suffix = form === 'short' ? '' : name.suffix || ''
+  const places = demote
+    ? [family, [dp, ndp].filter(Boolean).join(' ')]
+    : [[ndp, family].filter(Boolean).join(' '), dp]
+  return [...places, initials(given), suffix].join('|')
 }
 
 /**

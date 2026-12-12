@@ -32,6 +32,7 @@ describe('@citestyle/core exports', () => {
       'escapeHtml', 'stripFormatting', 'toHtml',
       'validateItem',
       'localize', 'mergeLayers', 'getTerm', 'labelTerm', 'formatOrdinal', 'dayOrdinal', 'dateConfig', 'LOCALE_FORMAT',
+      'compareByKeys', 'dateSortKey',
     ])
     for (const key of Object.keys(core)) {
       expect(expected.has(key)).toBe(true)

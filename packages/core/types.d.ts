@@ -21,10 +21,13 @@ export {
   formatOrdinal,
   dayOrdinal,
   dateConfig,
+  compareByKeys,
+  dateSortKey,
   LOCALE_FORMAT,
   ValidationResult,
   LocalePack,
   ResolvedLocale,
   NameFormatConfig,
   DateFormatConfig,
+  SortKey,
 } from '@citestyle/types'

@@ -1146,3 +1146,88 @@ describe('DGPs (German psychology)', () => {
     expect(bib.html).toContain('class="csl-title"')
   })
 })
+
+// ── Bibliography order ───────────────────────────────────────────────────────
+
+describe('bibliography order', () => {
+  const styles = {}
+
+  beforeAll(async () => {
+    for (const name of ['apa', 'chicago-author-date', 'mla']) {
+      styles[name] = await compileAndEval(readFileSync(join(fixturesDir, `${name}.csl`), 'utf-8'))
+    }
+  })
+
+  const order = (style, items) => items.slice()
+    .sort((a, b) => style.bibliographySort(a, b, {}))
+    .map((item) => style.bibliography(item).text)
+
+  const authored = { type: 'book', title: 'Patterns of thought', author: [{ family: 'Zeta', given: 'Zoe' }], issued: { 'date-parts': [[2019]] }, publisher: 'Academic Press' }
+  const edited = { type: 'book', title: 'Collected essays', editor: [{ family: 'Adams', given: 'Alice' }], issued: { 'date-parts': [[2018]] }, publisher: 'Academic Press' }
+  const anonymous = { type: 'book', title: 'Middle of things', issued: { 'date-parts': [[2020]] }, publisher: 'Academic Press' }
+
+  // A key is the text its macro renders (CSL), without the markers for italics or a variable's span.
+  // ⛔ They were in it, compared by code unit: APA listed "Middle of things" first and Adams's book
+  // last, Chicago and MLA listed Zeta, then Adams, then "Middle of Things".
+  it('sorts an edited book by its editors and a work with no author by its title, among the authored works', () => {
+    expect(order(styles.apa, [authored, edited, anonymous])).toEqual([
+      'Adams, A. (Ed.). (2018). Collected essays. Academic Press.',
+      'Middle of things. (2020). Academic Press.',
+      'Zeta, Z. (2019). Patterns of thought. Academic Press.',
+    ])
+    expect(order(styles['chicago-author-date'], [authored, edited, anonymous])).toEqual([
+      'Adams, Alice, ed. 2018. Collected Essays. Academic Press.',
+      'Middle of Things. 2020. Academic Press.',
+      'Zeta, Zoe. 2019. Patterns of Thought. Academic Press.',
+    ])
+    expect(order(styles.mla, [authored, edited, anonymous])).toEqual([
+      'Adams, Alice, editor. Collected Essays. Academic Press, 2018.',
+      'Middle of Things. Academic Press, 2020.',
+      'Zeta, Zoe. Patterns of Thought. Academic Press, 2019.',
+    ])
+  })
+
+  // Keys compare in the locale's collation, case and accents aside, as citeproc-js compares them.
+  // ⛔ By code unit: Ellis, Zola, adidas AG, Émond.
+  it('sorts case and accents aside', () => {
+    const items = [
+      { type: 'book', title: 'Letters', author: [{ family: 'Zola', given: 'Émile' }], issued: { 'date-parts': [[2001]] }, publisher: 'Gallimard' },
+      { type: 'book', title: 'Mémoires', author: [{ family: 'Émond', given: 'Louise' }], issued: { 'date-parts': [[2003]] }, publisher: 'Boréal' },
+      { type: 'report', title: 'Annual report', author: [{ literal: 'adidas AG' }], issued: { 'date-parts': [[2022]] } },
+      { type: 'book', title: 'Notes', author: [{ family: 'Ellis', given: 'Anne' }], issued: { 'date-parts': [[2002]] }, publisher: 'Faber' },
+    ]
+    expect(order(styles.apa, items)).toEqual([
+      'adidas AG. (2022). Annual report.',
+      'Ellis, A. (2002). Notes. Faber.',
+      'Émond, L. (2003). Mémoires. Boréal.',
+      'Zola, É. (2001). Letters. Gallimard.',
+    ])
+  })
+
+  // A number compares by its value. ⛔ Volume 10 came before volume 2.
+  it('sorts volume 2 before volume 10', () => {
+    const volume = (n) => ({ type: 'book', title: 'Collected works', author: [{ family: 'Freud', given: 'Sigmund' }], volume: n, issued: { 'date-parts': [[1955]] }, publisher: 'Hogarth Press' })
+    expect(order(styles.apa, [volume('10'), volume('2')])).toEqual([
+      'Freud, S. (1955). Collected works (Vol. 2). Hogarth Press.',
+      'Freud, S. (1955). Collected works (Vol. 10). Hogarth Press.',
+    ])
+  })
+
+  // Each name sorts in full before the next, "nothing precedes something" (APA 7th ed., 9.46-9.47):
+  // J. Smith before J. A. Smith, whoever follows them. citeproc-js puts J. A. Smith first: in its
+  // key the names follow each other with a comma between, which its collation ignores, and "A." of
+  // "Smith, J. A." sorts before "Jones" of "Smith, J., Jones". ⛔ J. A. Smith's 2024 article came
+  // first, then J. Smith's, then J. A. Smith's book of 2015.
+  it('sorts by the first author\'s name in full before the next author\'s', () => {
+    const items = [
+      { type: 'article-journal', title: 'Neural correlates of consciousness', author: [{ family: 'Smith', given: 'John Andrew' }, { family: 'Jones', given: 'Barbara Carol' }], issued: { 'date-parts': [[2024]] }, 'container-title': 'Nature Neuroscience', volume: '27' },
+      { type: 'article-journal', title: 'Why do we cite?', author: [{ family: 'Smith', given: 'John' }, { family: 'Jones', given: 'Barbara' }, { family: 'Brown', given: 'Charles' }], issued: { 'date-parts': [[2019]] }, 'container-title': 'Journal of Documentation', volume: '75' },
+      { type: 'book', title: 'Edited volume on methods', editor: [{ family: 'Smith', given: 'John Andrew' }, { family: 'Jones', given: 'Barbara Carol' }], issued: { 'date-parts': [[2015]] }, publisher: 'Oxford University Press' },
+    ]
+    expect(order(styles.apa, items)).toEqual([
+      'Smith, J., Jones, B., & Brown, C. (2019). Why do we cite? Journal of Documentation, 75.',
+      'Smith, J. A., & Jones, B. C. (Eds.). (2015). Edited volume on methods. Oxford University Press.',
+      'Smith, J. A., & Jones, B. C. (2024). Neural correlates of consciousness. Nature Neuroscience, 27.',
+    ])
+  })
+})

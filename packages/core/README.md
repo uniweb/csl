@@ -51,7 +51,7 @@ formatNames(
 // With demoteNonDroppingParticle: 'never' (or 'sort-only'): "de la Cruz, Maria; King, Martin Luther, Jr."
 ```
 
-**Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `nameAsSortOrder`, `sortSeparator`, `demoteNonDroppingParticle`, `nameParts`, `form`.
+**Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `nameAsSortOrder`, `sortSeparator`, `demoteNonDroppingParticle`, `nameParts`, `form`, `sortKey` (the names as a sort key, each one's parts apart: see [Sorting](#sorting)).
 
 ### Date formatting
 
@@ -134,6 +134,30 @@ Compiled styles read every locale-dependent value — terms, ordinals, month nam
 - **`dateConfig(locale, spec)`** — The `formatDate` configuration for one of a style's `<date>` elements: a localized date takes the locale's format.
 - **`mergeLayers(lower, upper)`** — Merge two locale layers with CSL's rules: a term form is replaced on its own, with its gender; any ordinal suffix term replaces them all.
 - **`LOCALE_FORMAT`** — The pack format version these read: `1`.
+
+### Sorting
+
+A compiled style's `bibliographySort(a, b, ctx)` compares two items with these.
+
+#### `compareByKeys(a, b, keys, ctx)`
+
+Compare two items by sort keys, each a function giving the key's value for an item, and a direction (`1` ascending, `-1` descending). The first key that tells them apart decides, and an empty key sorts last in either direction, as CSL says. Keys compare word by word in the collation of `ctx._L.lang` (en-US without one), case, accents and punctuation aside, and numbers by their value: "Aaa" before "ABC", "Dale" before "Dalebout", "vol. 2" before "vol. 10".
+
+```javascript
+import { compareByKeys } from '@citestyle/core'
+
+const keys = [[(item) => item.title || '', 1], [(item) => String(item.volume ?? ''), -1]]
+items.sort((a, b) => compareByKeys(a, b, keys, { _L: { lang: 'fr-FR' } }))
+```
+
+#### `dateSortKey(date, parts?)`
+
+A date's sort key: its year, month and day, zeros for those it lacks or `parts` leaves out, so a year sorts before its months. A range sorts by its start, then its end; a year BC before those AD. Empty for no date or a literal one.
+
+```javascript
+dateSortKey({ 'date-parts': [[2000, 12]] })            // "120001200"
+dateSortKey({ 'date-parts': [[2020, 3, 5]] }, ['year']) // "120200000"
+```
 
 ### HTML output
 
