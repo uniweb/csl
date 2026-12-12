@@ -51,6 +51,14 @@ describe('toHtml', () => {
     expect(toHtml('\uE002bold\uE003')).toBe('<b>bold</b>')
   })
 
+  // A value's superscript, subscript and no decoration (readMarkup), and a superscript a style
+  // asks for (vertical-align)
+  it('converts superscript, subscript and no-decoration tokens', () => {
+    expect(toHtml('H\uE00A2\uE00BO, 10\uE008th\uE009, \uE00Cv.\uE00D'))
+      .toBe('H<sub>2</sub>O, 10<sup>th</sup>, <span class="csl-nodecor">v.</span>')
+    expect(stripFormatting('H\uE00A2\uE00BO, 10\uE008th\uE009, \uE00Cv.\uE00D')).toBe('H2O, 10th, v.')
+  })
+
   it('converts small-caps tokens to CSS-classed spans', () => {
     expect(toHtml('\uE004SC\uE005')).toBe('<span class="csl-sc">SC</span>')
   })

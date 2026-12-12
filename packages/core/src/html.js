@@ -22,11 +22,14 @@ export function escapeHtml(str) {
  * text output by compiled styles to mark formatting spans. These are
  * invisible in plain text and get converted to HTML tags by toHtml().
  *
- * Font formatting tokens (U+E000-E007):
+ * Font formatting tokens (U+E000-E00D):
  *   U+E000/E001 = italic start/end
  *   U+E002/E003 = bold start/end
  *   U+E004/E005 = small-caps start/end
  *   U+E006/E007 = underline start/end
+ *   U+E008/E009 = superscript start/end
+ *   U+E00A/E00B = subscript start/end
+ *   U+E00C/E00D = no decoration start/end (a value's <span class="nodecor">)
  *
  * Semantic span tokens (U+E020-E022):
  *   U+E020 = semantic span start (followed by class name until U+E021)
@@ -37,7 +40,10 @@ export function escapeHtml(str) {
  *   → stripFormatting: "My Book Title"
  *   → toHtml: '<span class="csl-title">My Book Title</span>'
  */
-const FMT_REGEX = /[\uE000-\uE007]/g
+const FMT_REGEX = /[\uE000-\uE00D]/g
+/** Each formatting token's HTML, from U+E000 */
+const FMT_HTML = ['<i>', '</i>', '<b>', '</b>', '<span class="csl-sc">', '</span>', '<span class="csl-ul">', '</span>',
+  '<sup>', '</sup>', '<sub>', '</sub>', '<span class="csl-nodecor">', '</span>']
 const SEM_OPEN_REGEX = /\uE020[^\uE021]*\uE021/g
 const SEM_CLOSE = /\uE022/g
 
@@ -111,15 +117,7 @@ export function toHtml(str) {
   )
 
   // Convert formatting tokens to HTML tags
-  html = html
-    .replace(/\uE000/g, '<i>')
-    .replace(/\uE001/g, '</i>')
-    .replace(/\uE002/g, '<b>')
-    .replace(/\uE003/g, '</b>')
-    .replace(/\uE004/g, '<span class="csl-sc">')
-    .replace(/\uE005/g, '</span>')
-    .replace(/\uE006/g, '<span class="csl-ul">')
-    .replace(/\uE007/g, '</span>')
+  html = html.replace(FMT_REGEX, (token) => FMT_HTML[token.charCodeAt(0) - 0xe000])
 
   // Convert semantic span tokens to CSS-classed spans
   html = html.replace(/\uE020([^\uE021]*)\uE021/g, (_, cls) =>

@@ -173,6 +173,26 @@ Convert internal formatting tokens to semantic HTML. Also auto-links DOIs and UR
 
 Remove all formatting tokens for clean plain text output.
 
+#### `readMarkup(str)`
+
+Read a CSL-JSON value as text (`''` for none, a number as its digits), and the rich-text markup it may carry, as Zotero writes it and citeproc-js reads it, as formatting tokens. Compiled styles read every `<text variable>` value through it, so a title's markup is HTML in `html` and out of `text`:
+
+```javascript
+import { readMarkup, applyTextCase, stripNocaseSpans, toHtml, stripFormatting } from '@citestyle/core'
+
+const title = readMarkup('The <i>Homo sapiens</i> genome and CO<sub>2</sub>')
+toHtml(stripNocaseSpans(title))          // 'The <i>Homo sapiens</i> genome and CO<sub>2</sub>'
+stripFormatting(stripNocaseSpans(title)) // 'The Homo sapiens genome and CO2'
+toHtml(applyTextCase(readMarkup('10<sup>th</sup> anniversary'), 'title')) // '10<sup>th</sup> Anniversary'
+```
+
+It reads each pair of `<i>`, `<b>`, `<sc>`, `<sup>`, `<sub>`, `<span style="font-variant:small-caps;">` and `<span class="nodecor">` tags; a `<span class="nocase">` stays for the case transforms. What small caps, a superscript, a subscript or no decoration holds is not cased either. A tag without its pair, or one it does not read, stays text, and HTML escapes it. `nodecor` becomes `<span class="csl-nodecor">`, and an italic value in an italic title is an `<i>` inside an `<i>`; CSS sets them as Chicago and APA ask:
+
+```css
+.csl-entry i i, .csl-citation i i { font-style: normal; }
+.csl-nodecor { font-style: normal; font-weight: normal; font-variant: normal; }
+```
+
 #### `escapeHtml(str)`
 
 Escape `&`, `<`, `>`, `"`, `'` for safe HTML interpolation. Used internally by compiled styles for all variable output.

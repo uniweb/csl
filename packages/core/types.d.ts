@@ -6,6 +6,7 @@ export {
   sentenceCase,
   capitalize,
   stripNocaseSpans,
+  readMarkup,
   ordinal,
   longOrdinal,
   roman,

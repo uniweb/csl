@@ -994,6 +994,8 @@ The compiler can optionally emit source maps (`--sourcemap`) that map the genera
 
 The structured HTML output interpolates user-provided data (titles, author names, publisher names) directly into HTML. **Every variable interpolation must be HTML-escaped** (`<` → `&lt;`, `&` → `&amp;`, etc.) to prevent XSS. The `escapeHtml()` function in `@citestyle/core` handles this, and the compiler emits escape calls around all variable accesses in HTML-output mode. The `text` output does not need escaping (it's plain text). The `parts` object contains raw unescaped values (consumers handle their own escaping via their framework — React auto-escapes JSX, etc.).
 
+A value's rich-text markup (`<i>`, `<b>`, `<sc>`, `<sup>`, `<sub>`, a small-caps or nodecor span) is read before that, by core's `readMarkup`, into formatting tokens, which `toHtml` makes fixed tags (`<i>`, `<sub>`, `<span class="csl-nodecor">`). Nothing of a tag's own text reaches the HTML: a span's attributes only say which tokens it is. Any other tag, or one without its pair, stays text and is escaped as before.
+
 ### The `disambiguate` conditional: cross-layer protocol
 
 CSL's `<if disambiguate="true">` renders content only when disambiguation is active. This creates a dependency between the compiled style and the registry:

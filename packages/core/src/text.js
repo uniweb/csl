@@ -8,7 +8,7 @@
  * `<span class="nocase">...</span>` to protect text from case transforms.
  * Protected regions are preserved as-is during transformation, then the
  * span tags are stripped from the final output. Protected regions may
- * contain PUA formatting tokens (U+E000-E007, U+E020-E022).
+ * contain PUA formatting tokens (U+E000-E00D, U+E020-E022).
  */
 
 // Regex to split on nocase spans — captures the protected content
@@ -122,7 +122,7 @@ const WORD_PARTS = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su
 
 /** A word that closes on a colon, a question mark or an exclamation mark, maybe before formatting
  * tokens or markup: the next word starts a subtitle or a sentence. */
-const ENDS_A_PHRASE = /[:?!][\uE000-\uE007\uE020-\uE022\uE030]*$/
+const ENDS_A_PHRASE = /[:?!][\uE000-\uE00D\uE020-\uE022\uE030]*$/
 
 /** What joins the parts of a compound word: a hyphen, a dash, a slash. */
 const COMPOUND = /([-\u2010\u2011\u2013\u2014/])/

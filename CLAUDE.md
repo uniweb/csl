@@ -212,7 +212,7 @@ When working on `@uniweb/scholar` integration, the relevant code is in the Uniwe
 
 ## Formatting Token Design
 
-Compiled styles use Unicode Private Use Area characters (U+E000-E007) as formatting tokens embedded in the text output pipeline. This avoids premature HTML generation during rendering — the tokens are neutral markers that get converted at the final output stage:
+Compiled styles use Unicode Private Use Area characters (U+E000-E00D) as formatting tokens embedded in the text output pipeline. This avoids premature HTML generation during rendering — the tokens are neutral markers that get converted at the final output stage:
 
 | Token | Meaning | HTML output |
 |---|---|---|
@@ -220,6 +220,9 @@ Compiled styles use Unicode Private Use Area characters (U+E000-E007) as formatt
 | U+E002 / U+E003 | Bold start/end | `<b>` / `</b>` |
 | U+E004 / U+E005 | Small-caps start/end | `<span class="csl-sc">` / `</span>` |
 | U+E006 / U+E007 | Underline start/end | `<span class="csl-ul">` / `</span>` |
+| U+E008 / U+E009 | Superscript start/end | `<sup>` / `</sup>` |
+| U+E00A / U+E00B | Subscript start/end | `<sub>` / `</sub>` |
+| U+E00C / U+E00D | No decoration start/end (a value's `<span class="nodecor">`) | `<span class="csl-nodecor">` / `</span>` |
 | U+E020 | Semantic span open | Followed by class name (e.g., `author`) |
 | U+E021 | Semantic separator | Separates class name from content |
 | U+E022 | Semantic span close | `</span>` |
@@ -230,7 +233,8 @@ Semantic spans encode per-variable CSS classes: `\uE020author\uE021John Smith\uE
 - `stripFormatting(str)` — removes all PUA tokens (formatting + semantic) for clean plain text
 - `applyTextCase(str, textCase, lang)` — unified runtime text-case transform with nocase span protection. All CSL text-case values routed through this single function. Title case is for English only (CSL 1.0.2): a title-cased variable passes its item's `language`, else the language of the locale it formats in (`ctx._L.lang`), and one that does not start with "en" is left as written.
 - `stripNocaseSpans(str)` — removes `<span class="nocase">...</span>` tags without any case transform. Used for variable values that pass through without text-case.
-- Punctuation normalization (`_normalizePunctuation`, a bibliography entry's and a citation's) is PUA-aware: it sees punctuation and spaces through the tokens between them, a formatting mark (`\uE000-\uE007`), a semantic close (`\uE022`), or a semantic open taken whole with its class (`\uE020[^\uE021]*\uE021`). Every variable's affixes are inside its span, so two elements meet across a close and the next one's open: a period twice is one period; a comma, semicolon or colon twice is one where an affix or a delimiter meets another, not where both are in one span, a variable's own text ("std::map"); and spaces with only tokens between them are one space, set after the tokens that close and before those that open (`, <span class="csl-issued">2021</span>`).
+- `readMarkup(str)` — a CSL-JSON value's rich-text markup as formatting tokens, each pair of tags: `<i>`, `<b>`, `<sc>`, `<sup>`, `<sub>`, `<span style="font-variant:small-caps;">`, `<span class="nodecor">`. A compiled style reads every `<text variable>` value through it. Nocase spans are kept for the case transforms, and what small caps, a superscript, a subscript or no decoration holds goes in one (citeproc-js does not case it either). A tag without its pair, or one it does not read, stays text, which HTML escapes. Nested italics stay nested `<i>`: CSS sets the inner ones in roman.
+- Punctuation normalization (`_normalizePunctuation`, a bibliography entry's and a citation's) is PUA-aware: it sees punctuation and spaces through the tokens between them, a formatting mark (`\uE000-\uE00D`), a semantic close (`\uE022`), or a semantic open taken whole with its class (`\uE020[^\uE021]*\uE021`). Every variable's affixes are inside its span, so two elements meet across a close and the next one's open: a period twice is one period; a comma, semicolon or colon twice is one where an affix or a delimiter meets another, not where both are in one span, a variable's own text ("std::map"); and spaces with only tokens between them are one space, set after the tokens that close and before those that open (`, <span class="csl-issued">2021</span>`).
 
 ## HTML Escaping
 

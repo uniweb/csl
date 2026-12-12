@@ -555,6 +555,14 @@ export declare function capitalize(str: string): string
 /** Strip `<span class="nocase">` tags without case transform */
 export declare function stripNocaseSpans(str: string): string
 
+/**
+ * A CSL-JSON value's rich-text markup as formatting tokens: `<i>`, `<b>`, `<sc>`, `<sup>`,
+ * `<sub>`, `<span style="font-variant:small-caps;">` and `<span class="nodecor">`, each pair of
+ * tags. Nocase spans are kept, and what small caps, a superscript, a subscript or no decoration
+ * holds is put in one, for the case transforms. Tags without a pair are left as written.
+ */
+export declare function readMarkup(value: string | number | null | undefined): string
+
 /** Format a number as an ordinal (1st, 2nd, etc.) */
 export declare function ordinal(n: number, config?: { locale?: string; gender?: string; form?: string }): string
 

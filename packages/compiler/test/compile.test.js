@@ -532,6 +532,36 @@ describe('bibliography sort', () => {
   })
 })
 
+describe('markup in a value', () => {
+  // A CSL-JSON value's markup (Zotero writes it), as citeproc-js renders it. ⛔ Its tags were
+  // text, escaped in HTML: "The &lt;i&gt;Homo sapiens&lt;/i&gt; genome and CO&lt;sub&gt;2&lt;/sub&gt;"
+  it('renders a value\'s markup in HTML, and leaves its tags out of the text', async () => {
+    const apa = await compileAndEval(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))
+    const entry = apa.bibliography({
+      id: 'lee', type: 'article-journal', title: 'The <i>Homo sapiens</i> genome and CO<sub>2</sub>',
+      author: [{ family: 'Lee', given: 'A.' }], issued: { 'date-parts': [[2020]] }, 'container-title': 'Nature',
+    })
+    expect(entry.text).toBe('Lee, A. (2020). The Homo sapiens genome and CO2. Nature.')
+    expect(entry.html).toContain('<span class="csl-title">The <i>Homo sapiens</i> genome and CO<sub>2</sub></span>')
+  })
+
+  // ⛔ vertical-align was read on a <layout> alone: AIP's bibliography number on the line, "1"
+  it('sets an element in superscript or subscript, as its vertical-align says', async () => {
+    const style = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Vertical Align</title><id>vertical-align</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout>
+    <text variable="citation-number" vertical-align="sup"/>
+    <text variable="title" prefix=" " vertical-align="sub"/>
+  </layout></bibliography>
+</style>`)
+    const entry = style.bibliography({ id: 'x', type: 'book', title: 'T', 'citation-number': 1 })
+    expect(entry.text).toBe('1 T')
+    expect(entry.html).toBe('<div class="csl-entry"><span class="csl-citation-number"><sup>1</sup></span><span class="csl-title"> <sub>T</sub></span></div>')
+  })
+})
+
 describe('title case and an item\'s language', () => {
   const style = (defaultLocale) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${defaultLocale ? ` default-locale="${defaultLocale}"` : ''}>

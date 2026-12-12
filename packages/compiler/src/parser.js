@@ -528,6 +528,9 @@ function parseFormatting(el) {
   const textDecoration = attr(el, 'text-decoration')
   if (textDecoration) f.textDecoration = textDecoration
 
+  const verticalAlign = attr(el, 'vertical-align')
+  if (verticalAlign) f.verticalAlign = verticalAlign
+
   const textCase = attr(el, 'text-case')
   if (textCase) f.textCase = textCase
 
