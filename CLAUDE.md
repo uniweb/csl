@@ -244,7 +244,7 @@ Nine test layers:
 
 2. **Compiler tests** (`packages/compiler/test/`) — Parser (11), compilation (11), style integration for 20 real styles (114), CLI (11). 147 tests.
 
-3. **CSL test suite fixtures** (`test/csl-suite.test.js`, `test/csl-fixtures/`) — 66 fixtures adapted from `github.com/citation-style-language/test-suite`.
+3. **CSL test suite fixtures** (`test/csl-suite.test.js`, `test/csl-fixtures/`) — 66 fixtures adapted from `github.com/citation-style-language/test-suite`. The whole suite (845 fixtures) measures a change, run as these are by `test/helpers/csl-suite.js`, which fetches it at a pinned commit into `test/.csl-test-suite/`: `node test/helpers/csl-suite.js --save before.json` before the change, `--compare before.json` after, and the commit says which fixtures moved.
 
 4. **Registry integration tests** (`packages/registry/test/registry.test.js`) — 38 tests covering citation numbering, sorting, year-suffix, collapsing, name disambiguation.
 

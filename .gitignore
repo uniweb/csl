@@ -4,6 +4,8 @@ dist/
 
 # Test temp files
 test/.tmp/
+# The CSL test suite, fetched by test/helpers/csl-suite.js
+test/.csl-test-suite/
 stress-test/
 
 # Editor / OS
