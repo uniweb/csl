@@ -4,8 +4,9 @@
  * Digests of what every style formats with no locale passed: the record test/no-locale.test.js
  * holds the compiler to. Each style in test/fixtures, compiled with its own default and with each
  * --locale, over test/fixtures/corpus.json (bibliography text, html, parts and links; single cites;
- * cites with each locator label; a cluster; the sort order; formatAll; a registry run with
- * disambiguation and collapsing); and each CSL suite fixture, over its own input and the corpus.
+ * the bibliography entry and the cite of each dated item with its year only; cites with each
+ * locator label; a cluster; the sort order; formatAll; a registry run with disambiguation and
+ * collapsing); and each CSL suite fixture, over its own input and the corpus.
  *
  * test/fixtures/no-locale-outputs.json is the record. After a change meant to alter some style's
  * output, write a new one:
@@ -38,6 +39,12 @@ export async function outputDigests(root = join(TEST_DIR, '..')) {
   mkdirSync(tmp, { recursive: true })
 
   const clone = (x) => JSON.parse(JSON.stringify(x))
+  // Each dated item again with its year only, as many references have it: what a missing month or
+  // day leaves of the date parts' affixes meets what is around the date (IEEE printed "Academic
+  // Press,  2021" for a conference paper with no month)
+  const yearOnly = corpus
+    .filter((it) => it.issued?.['date-parts']?.[0]?.length > 1)
+    .map((it) => ({ ...it, id: it.id + '-year', issued: { 'date-parts': [[it.issued['date-parts'][0][0]]] } }))
   let n = 0
   const load = async (code) => {
     const file = join(tmp, `m${n++}.mjs`)
@@ -49,9 +56,13 @@ export async function outputDigests(root = join(TEST_DIR, '..')) {
   }
   const exercise = (style) => {
     const out = {}
-    if (style.bibliography) out.bib = corpus.map((it) => safe(() => style.bibliography(clone(it))))
+    if (style.bibliography) {
+      out.bib = corpus.map((it) => safe(() => style.bibliography(clone(it))))
+      out.bibYear = yearOnly.map((it) => safe(() => style.bibliography(clone(it))))
+    }
     if (style.citation) {
       out.cite = corpus.map((it) => safe(() => style.citation([{ item: clone(it) }])))
+      out.citeYear = yearOnly.map((it) => safe(() => style.citation([{ item: clone(it) }])))
       out.locators = locators.map((l) => safe(() => style.citation([{ item: clone(corpus[0]), ...l }])))
       out.cluster = safe(() => style.citation(corpus.slice(0, 6).map((it) => ({ item: clone(it) }))))
     }
