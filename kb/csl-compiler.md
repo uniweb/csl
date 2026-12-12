@@ -1218,8 +1218,8 @@ export function bibliography(item, ctx = {}) {
   const _v3 = item.title ? '\uE000' + item.title + '\uE001' : ''
   // ... assemble parts with group suppression ...
   const _raw = /* assembled string with PUA tokens */
-  // Final stage: normalize punctuation, then split into text/html
-  const _norm = _normalizePunctuation(_raw)
+  // Final stage: normalize punctuation (a citation's too), then split into text/html
+  const _norm = _normalizePunctuation(_raw, ctx._L)
   const text = stripFormatting(_norm)     // PUA tokens stripped → plain text
   const html = '<div class="csl-entry">' + toHtml(_norm) + '</div>'  // PUA → HTML tags + auto-links
   return { text, html }
@@ -1231,4 +1231,4 @@ Key patterns in actual compiled output:
 - **`_nameConfig(ctx, el)`** for runtime name option resolution (macros shared between sections)
 - **Group suppression**: arrays collect parts, filter empties, join — no output if all variables empty
 - **Null-safe variable access**: every `item.prop` guarded with empty checks
-- **Punctuation normalization**: PUA-aware, collapses duplicate periods across formatting boundaries
+- **Punctuation normalization**: PUA-aware, in an entry and in a citation: collapses duplicate periods across formatting boundaries, a comma, semicolon or colon twice where an affix or a delimiter meets another (not inside one span), and runs of spaces; applies the locale's punctuation-in-quote

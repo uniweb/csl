@@ -87,6 +87,12 @@ export function generate(ast, locale, options = {}) {
     body.push('')
   }
 
+  // The punctuation where elements meet, in an entry and a citation (PUNCTUATION)
+  if (ctx.reach.punctuation) {
+    body.push(PUNCTUATION)
+    body.push('')
+  }
+
   const lines = []
 
   // The style's notice, from its <info>: CSL styles are CC BY-SA, which asks for it to travel
@@ -352,6 +358,43 @@ function _term(ctx, v) {
 }`
 
 /**
+ * Generated code for the punctuation where a bibliography entry's or a citation's elements meet, run
+ * on each whole: its affixes and delimiters merged, its spaces one, the locale's punctuation-in-quote.
+ * ⛔ A citation had none of it: Bluebook's note "27  Nature Neuroscience 45", and APA's
+ * "(“An Unsigned Report”, 2021)" for en-US's "(“An Unsigned Report,” 2021)".
+ */
+const PUNCTUATION = `function _normalizePunctuation(str, L) {
+  if (!str) return ''
+  // T matches one PUA token: a formatting mark (U+E000-E007), a semantic span's close (U+E022), or
+  // its open, which carries the span's class (U+E020 class U+E021); F, any run of them
+  const T = '[\\uE000-\\uE007\\uE022]|\\uE020[^\\uE021]*\\uE021'
+  const F = '(?:' + T + ')*'
+  // The locale's punctuation-in-quote: a period or comma after a closing quote (one of L.Q) moves
+  // inside it, and one that then follows the quote's own ending (\`Why?.”\`, \`A study..”\`) is dropped
+  if (L.q) {
+    str = str
+      .replace(new RegExp('(' + L.Q + ')(' + F + ')([.,])', 'g'), '$3$1$2')
+      .replace(new RegExp('([.!?])(' + F + ')([.,])(' + F + ')(' + L.Q + ')', 'g'), '$1$2$4$5')
+  }
+  return str
+    .replace(new RegExp('([.!?])(' + F + ')\\\\. ', 'g'), '$1$2 ')
+    .replace(new RegExp('\\\\.(' + F + ')\\\\.', 'g'), '.$1')
+    // A comma, semicolon or colon twice where an affix or a delimiter meets another (",," "::") is
+    // one, as citeproc-js merges them; not where both are in one span, a variable's own ("std::map")
+    .replace(new RegExp('([,;:])(' + F + ')\\\\1', 'g'), (m, c, t, i, s) =>
+      /[\\uE020\\uE022]/.test(t) || s.lastIndexOf('\\uE022', i) >= s.lastIndexOf('\\uE020', i) ? c + t : m)
+    // Spaces with only tokens between them are one space, after the tokens that close and before
+    // those that open: ", " then " 2021" in a span is ", <span class="csl-issued">2021</span>"
+    .replace(new RegExp(' (?: |' + T + ')*', 'g'), (run) => {
+      if (run.indexOf(' ', 1) < 0) return run
+      const tokens = run.replace(/ /g, '')
+      const close = /^[\\uE001\\uE003\\uE005\\uE007\\uE022]*/.exec(tokens)[0]
+      return close + ' ' + tokens.slice(close.length)
+    })
+    .trim()
+}`
+
+/**
  * Generated code for a cite's names, in a citation that groups its cites (CSL cite grouping): the
  * first <names> that renders in a cite records what it rendered in ctx._nn, for the registry to
  * group the cites by, and renders nothing when ctx._nn.off asks it to (a cite after the first of its
@@ -515,9 +558,9 @@ function generateBibliography(bibNode, ctx) {
 
   ctx.reach.punctuation = true
 
-  // _normalizePunctuation sees punctuation and spaces through the PUA tokens between them. Every
-  // variable is wrapped in a semantic span, its affixes inside, so two elements' affixes and
-  // delimiters meet across a span's close and the next one's open, which carries its class.
+  // _normalizePunctuation (PUNCTUATION) sees punctuation and spaces through the PUA tokens between
+  // them. Every variable is wrapped in a semantic span, its affixes inside, so two elements' affixes
+  // and delimiters meet across a span's close and the next one's open, which carries its class.
   // ⛔ Its token pattern took U+E020-E022 one character at a time, never an open's class, and its
   // space collapse (/ +/) took no tokens at all: a delimiter's ", " and IEEE's year prefix " ", for a
   // conference paper with no month, printed "Academic Press,  2021" (citeproc-js: "Academic Press,
@@ -559,32 +602,6 @@ function _extractLinks(item) {
   }
 }
 
-function _normalizePunctuation(str, L) {
-  if (!str) return ''
-  // T matches one PUA token: a formatting mark (U+E000-E007), a semantic span's close (U+E022), or
-  // its open, which carries the span's class (U+E020 class U+E021); F, any run of them
-  const T = '[\\uE000-\\uE007\\uE022]|\\uE020[^\\uE021]*\\uE021'
-  const F = '(?:' + T + ')*'
-  // The locale's punctuation-in-quote: a period or comma after a closing quote (one of L.Q) moves
-  // inside it, and one that then follows the quote's own ending (\`Why?.”\`, \`A study..”\`) is dropped
-  if (L.q) {
-    str = str
-      .replace(new RegExp('(' + L.Q + ')(' + F + ')([.,])', 'g'), '$3$1$2')
-      .replace(new RegExp('([.!?])(' + F + ')([.,])(' + F + ')(' + L.Q + ')', 'g'), '$1$2$4$5')
-  }
-  return str
-    .replace(new RegExp('([.!?])(' + F + ')\\\\. ', 'g'), '$1$2 ')
-    .replace(new RegExp('\\\\.(' + F + ')\\\\.', 'g'), '.$1')
-    // Spaces with only tokens between them are one space, after the tokens that close and before
-    // those that open: ", " then " 2021" in a span is ", <span class="csl-issued">2021</span>"
-    .replace(new RegExp(' (?: |' + T + ')*', 'g'), (run) => {
-      if (run.indexOf(' ', 1) < 0) return run
-      const tokens = run.replace(/ /g, '')
-      const close = /^[\\uE001\\uE003\\uE005\\uE007\\uE022]*/.exec(tokens)[0]
-      return close + ' ' + tokens.slice(close.length)
-    })
-    .trim()
-}
 ${sortCode}`
 }
 
@@ -593,6 +610,7 @@ ${sortCode}`
 
 function generateCitation(citNode, ctx) {
   if (!citNode.layout) return 'export function citation(cites, ctx = {}) { return { text: "", html: "" } }'
+  ctx.reach.punctuation = true
 
   const layout = citNode.layout
   const body = generateChildren(layout.children, ctx, '    ')
@@ -629,8 +647,9 @@ ${body.code}
   const _raw = ${layout.prefix ? JSON.stringify(layout.prefix) + ' + ' : ''}${ctx.groupsCites
     ? `rendered.map((r, i) => i ? (cites[i]._delim ?? ${citeDelimiter}) + r : r).join('')`
     : `rendered.join(${citeDelimiter})`}${layout.suffix ? ' + ' + JSON.stringify(layout.suffix) : ''}
-  const text = stripFormatting(_raw)
-  const html = '<span class="csl-citation">${isSuperscript ? '<sup>' : ''}' + toHtml(_raw) + '${isSuperscript ? '</sup>' : ''}</span>'
+  const _norm = _normalizePunctuation(_raw, _outerCtx._L)
+  const text = stripFormatting(_norm)
+  const html = '<span class="csl-citation">${isSuperscript ? '<sup>' : ''}' + toHtml(_norm) + '${isSuperscript ? '</sup>' : ''}</span>'
   return { text, html }
 }${sortCode}`
 }

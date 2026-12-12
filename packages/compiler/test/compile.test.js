@@ -532,6 +532,45 @@ describe('bibliography sort', () => {
   })
 })
 
+describe('punctuation where elements meet', () => {
+  const style = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Junctions</title><id>junctions</id></info>
+  <macro name="author"><names variable="author"><name name-as-sort-order="all" initialize-with=". "/></names></macro>
+  <citation><layout><group delimiter=" "><text variable="volume"/><text variable="container-title" prefix=" "/></group></layout></citation>
+  <bibliography>
+    <layout suffix=".">
+      <group delimiter=". ">
+        <group delimiter=": "><group delimiter=", "><text macro="author" suffix=","/><date variable="issued"><date-part name="year"/></date></group><text variable="title"/></group>
+        <group delimiter=" "><text variable="container-title"/><group delimiter=":"><text variable="volume" suffix=":"/><text variable="page"/></group></group>
+      </group>
+    </layout>
+  </bibliography>
+</style>`
+  const item = { type: 'article-journal', title: 'Moving std::map', author: [{ family: 'Lee', given: 'Ann' }], 'container-title': 'C++ Journal', volume: '3', page: '7-9', issued: { 'date-parts': [[2020]] } }
+
+  // A suffix and the delimiter after it that end and begin with one mark print it once, as
+  // citeproc-js prints them: the American Meteorological Society's author, its suffix "," in a
+  // group of delimiter ", ", and Springer Basic's volume, its suffix ":" in a group of delimiter
+  // ":". The marks of a variable's own text stay. ⛔ "Lee, A.,, 2020: Moving std::map. C++ Journal 3::7–9."
+  it('prints a mark once where a suffix meets a delimiter', async () => {
+    const s = await compileAndEval(style)
+    expect(s.bibliography(item).text).toBe('Lee, A., 2020: Moving std::map. C++ Journal 3:7–9.')
+    expect(s.bibliography(item).html).toContain('<span class="csl-volume">3:</span><span class="csl-page">7–9</span>')
+  })
+
+  // A citation's punctuation is an entry's: one space where two meet, and the locale's
+  // punctuation-in-quote, en-US's comma inside the quotes in APA's cite of an unsigned article.
+  // ⛔ "3  C++ Journal" and "(“An Unsigned Report”, 2021)"
+  it('normalizes a citation as an entry', async () => {
+    const s = await compileAndEval(style)
+    expect(s.citation([{ item }]).text).toBe('3 C++ Journal')
+    const apa = await compileAndEval(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))
+    const unsigned = { type: 'article-newspaper', title: 'An unsigned report', 'container-title': 'The Times', issued: { 'date-parts': [[2021]] } }
+    expect(apa.citation([{ item: unsigned }]).text).toBe('(“An Unsigned Report,” 2021)')
+  })
+})
+
 describe('cite grouping', () => {
   const style = (yearSuffix) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
