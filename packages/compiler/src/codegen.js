@@ -25,8 +25,12 @@ export function generate(ast, locale, options = {}) {
   // The style's code comes first: writing it records which locale data it can reach
   const body = []
 
-  // Inheritable name options
+  // Inheritable name options, and demote-non-dropping-particle, the style's alone; the formatter's
+  // default is CSL's, "display-and-sort"
   const globalNameOpts = resolveNameOptions(ast, null)
+  if (ast.demoteNonDroppingParticle !== 'display-and-sort') {
+    globalNameOpts.demoteNonDroppingParticle = ast.demoteNonDroppingParticle
+  }
   body.push(`const NAME_OPTS = ${JSON.stringify(globalNameOpts)}`)
   body.push('')
 

@@ -488,6 +488,8 @@ export interface NameFormatConfig {
   initializeWith?: string
   nameAsSortOrder?: 'first' | 'all'
   sortSeparator?: string
+  /** Where an inverted name has its non-dropping particle: after the given name with 'display-and-sort' (the default, CSL's) */
+  demoteNonDroppingParticle?: 'never' | 'sort-only' | 'display-and-sort'
   andTerm?: string
   etAlTerm?: string
   form?: 'long' | 'short' | 'count'

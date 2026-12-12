@@ -47,10 +47,11 @@ formatNames(
   [{ family: 'Cruz', given: 'Maria', 'non-dropping-particle': 'de la' }, { family: 'King', given: 'Martin Luther', suffix: 'Jr.' }],
   { nameAsSortOrder: 'all', sortSeparator: ', ', delimiter: '; ' }
 )
-// → "de la Cruz, Maria; King, Martin Luther, Jr."
+// → "Cruz, Maria de la; King, Martin Luther, Jr."
+// With demoteNonDroppingParticle: 'never' (or 'sort-only'): "de la Cruz, Maria; King, Martin Luther, Jr."
 ```
 
-**Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `nameAsSortOrder`, `sortSeparator`, `nameParts`, `form`.
+**Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `nameAsSortOrder`, `sortSeparator`, `demoteNonDroppingParticle`, `nameParts`, `form`.
 
 ### Date formatting
 

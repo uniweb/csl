@@ -159,6 +159,14 @@ describe('Chicago Author-Date 18th edition', () => {
     expect(style.citation([{ item: article, locator: '3', label: 'chapter' }]).text).toBe('(Smith and Jones 2024, chap. 3)')
   })
 
+  // Chicago sets demote-non-dropping-particle="display-and-sort": an inverted name has its
+  // non-dropping particle after the given name, and a cite keeps it. ⛔ "van Gogh, Vincent. 1996."
+  it('puts an inverted name\'s non-dropping particle after the given name', () => {
+    const letters = { type: 'book', title: 'Letters to Theo', author: [{ family: 'Gogh', given: 'Vincent', 'non-dropping-particle': 'van' }], issued: { 'date-parts': [[1996]] }, publisher: 'Penguin Classics' }
+    expect(style.bibliography(letters).text).toBe('Gogh, Vincent van. 1996. Letters to Theo. Penguin Classics.')
+    expect(style.citation([{ item: letters }]).text).toBe('(van Gogh 1996)')
+  })
+
   // The style's <substitute> puts editors in a <choose>; a <names> there with no <name> of its own
   // takes the author's (CSL). ⛔ It took none, so "J. Smith, J. Doe. 2015." and "(J. Smith, J. Doe 2015)".
   it('names the editors standing in for an author as it names authors', () => {

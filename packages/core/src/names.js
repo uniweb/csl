@@ -18,6 +18,8 @@
  * @param {string} [config.initializeWith] - String after initials (e.g. '. ')
  * @param {string} [config.nameAsSortOrder] - 'first'|'all' → "Family, Given" ordering
  * @param {string} [config.sortSeparator=', '] - Separator in inverted names
+ * @param {string} [config.demoteNonDroppingParticle='display-and-sort'] - 'never'|'sort-only'|'display-and-sort':
+ *   with 'display-and-sort', an inverted name has its non-dropping particle after the given name
  * @param {string} [config.andTerm='and'] - Resolved locale "and" term
  * @param {string} [config.etAlTerm='et al.'] - Resolved locale "et-al" term
  * @param {Array} [config.nameParts] - Per-part formatting [{name:'family', textCase:'uppercase', ...}]
@@ -38,6 +40,7 @@ export function formatNames(names, config = {}) {
     initializeWith,
     nameAsSortOrder,
     sortSeparator = ', ',
+    demoteNonDroppingParticle = 'display-and-sort',
     andTerm = 'and',
     etAlTerm = 'et al.',
     form = 'long',
@@ -96,6 +99,7 @@ export function formatNames(names, config = {}) {
       initializeWith: nameInitWith,
       nameAsSortOrder,
       sortSeparator,
+      demoteNonDroppingParticle,
       index: i,
       nameParts,
     })
@@ -163,7 +167,8 @@ const GIVEN_FIRST = /[0-9A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u052F\u0590-\u0
  * Format a single name, its parts in the order CSL gives them ("Name-part Order"):
  *
  *   long      Vincent van Gogh III, Alexander von Humboldt Jr., Martin Luther King, Jr.
- *   inverted  van Gogh, Vincent, III; Humboldt, Alexander von, Jr.
+ *   inverted  Gogh, Vincent van, III; Humboldt, Alexander von, Jr.
+ *             van Gogh, Vincent, III, demote-non-dropping-particle "never" or "sort-only"
  *   short     van Gogh; Humboldt
  *
  * The dropping particle goes with the given name and the non-dropping particle with the family
@@ -179,7 +184,7 @@ const GIVEN_FIRST = /[0-9A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u052F\u0590-\u0
  * alone is not initialized ("Plato" stays whole), as in citeproc-js.
  */
 function formatSingleName(name, opts) {
-  const { form = 'long', initialize, initializeWith, nameAsSortOrder, sortSeparator = ', ', index, nameParts = [] } = opts
+  const { form = 'long', initialize, initializeWith, nameAsSortOrder, sortSeparator = ', ', demoteNonDroppingParticle, index, nameParts = [] } = opts
   const familyPart = nameParts.find((np) => np.name === 'family')
   const givenPart = nameParts.find((np) => np.name === 'given')
   const asFamily = (str) => applyNamePartFormatting(str, familyPart)
@@ -225,8 +230,11 @@ function formatSingleName(name, opts) {
     return first + (/\s$/.test(first) ? '' : ' ') + second
   }
 
-  const first = affix(familyName, familyPart)
-  const second = affix([givenName, dp].filter(Boolean).join(' '), givenPart)
+  // A demoted non-dropping particle follows the given name and the dropping particle, within the
+  // given's affixes, and keeps the family's formatting
+  const demote = demoteNonDroppingParticle === 'display-and-sort'
+  const first = affix(demote ? family : familyName, familyPart)
+  const second = affix([givenName, dp, demote ? ndp : ''].filter(Boolean).join(' '), givenPart)
   return [first, second, suffix].filter(Boolean).join(sortSeparator)
 }
 

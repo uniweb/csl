@@ -337,6 +337,31 @@ describe('name-parts', () => {
   })
 })
 
+describe('demote-non-dropping-particle', () => {
+  const style = (attribute) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${attribute}>
+  <info><title>Demote Test</title><id>demote</id></info>
+  <citation><layout><names variable="author"><name form="short"/></names></layout></citation>
+  <bibliography><layout><names variable="author"><name name-as-sort-order="all"/></names></layout></bibliography>
+</style>`
+  const gogh = { type: 'book', author: [{ family: 'Gogh', given: 'Vincent', 'non-dropping-particle': 'van' }] }
+
+  // The style's value reaches the formatter, CSL's default when it has none.
+  // ⛔ None did: every style displayed its non-dropping particles as "never" has them.
+  it('displays an inverted name as the style says, and as CSL\'s default when it says nothing', async () => {
+    for (const [attribute, inverted] of [
+      ['', 'Gogh, Vincent van'],
+      [' demote-non-dropping-particle="display-and-sort"', 'Gogh, Vincent van'],
+      [' demote-non-dropping-particle="sort-only"', 'van Gogh, Vincent'],
+      [' demote-non-dropping-particle="never"', 'van Gogh, Vincent'],
+    ]) {
+      const s = await compileAndEval(style(attribute))
+      expect(s.bibliography(gogh).text).toBe(inverted)
+      expect(s.citation([{ item: gogh }]).text).toBe('van Gogh')
+    }
+  })
+})
+
 describe('the style\'s notice', () => {
   it('opens a compiled module with the style\'s title, link, authors and rights, kept by minifiers', () => {
     const { code } = compile(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))
