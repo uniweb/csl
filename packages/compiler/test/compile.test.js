@@ -201,7 +201,7 @@ describe('substitution', () => {
           <text variable="title"/>
         </group>
         <group delimiter=" ">
-          <text value="Content:"/>
+          <group><text value="Content:"/></group>
           <names variable="translator">
             <substitute>
               <text term="editor"/>
@@ -243,7 +243,9 @@ describe('substitution', () => {
   })
 
   // CSL test suite, substitute_SubstituteOnlyOnceTermEmpty: the empty "editor" term ends the
-  // substitution, which counts for the group around it: "Content:", without the "author" term
+  // substitution, without the "author" term. "Content:" is in a group of its own, as in the suite:
+  // that group renders, so the one around it does; beside the <names> alone, the value would go
+  // with it, the group's only variable empty (citeproc-js).
   it('ends the substitution at a term the locale defines, even an empty one', () => {
     expect(s.bibliography(anonymous).text).toMatch(/Content:\.$/)
     expect(s.bibliography(anonymous).text).not.toContain('Author Term Value')
@@ -359,6 +361,50 @@ describe('demote-non-dropping-particle', () => {
       expect(s.bibliography(gogh).text).toBe(inverted)
       expect(s.citation([{ item: gogh }]).text).toBe('van Gogh')
     }
+  })
+})
+
+describe('group suppression', () => {
+  const style = (layout) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Group Test</title><id>groups</id></info>
+  <macro name="edition"><text variable="edition"/><text value=" ed."/></macro>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout>${layout}</layout></bibliography>
+</style>`
+  const render = async (layout, items) => {
+    const s = await compileAndEval(style(layout))
+    return items.map((item) => s.bibliography({ type: 'book', title: 'T', ...item }).text)
+  }
+
+  // CSL: a group is suppressed when it calls a variable and every variable it calls is empty. What
+  // a <choose> renders counts. ⛔ A group with a <choose> was never suppressed: "(ed.)".
+  it('suppresses a group whose <choose> renders only empty variables', async () => {
+    const layout = `<group delimiter=" " prefix="(" suffix=")">
+      <choose><if is-numeric="edition"><number variable="edition" form="ordinal"/></if><else><text variable="edition"/></else></choose>
+      <text term="edition" form="short"/>
+    </group>`
+    expect(await render(layout, [{}, { edition: '2' }, { edition: 'Rev.' }])).toEqual(['', '(2nd ed.)', '(Rev. ed.)'])
+  })
+
+  // A macro is suppressed as a group is, as citeproc-js has it. ⛔ "ed.|T"
+  it('suppresses a macro as a group', async () => {
+    expect(await render('<text macro="edition"/><text variable="title" prefix="|"/>', [{}, { edition: '2' }])).toEqual(['|T', '2 ed.|T'])
+  })
+
+  // A group of terms alone renders, and counts for the group around it as a variable that rendered
+  // (citeproc-js; CSL test suite, substitute_SubstituteOnlyOnceTermEmpty). A term beside an empty
+  // variable goes with it. ⛔ The nested group did not count: "".
+  it('counts a group that renders for the group around it', async () => {
+    expect(await render('<group delimiter=" "><group><text value="Content:"/></group><text variable="volume"/></group>', [{}])).toEqual(['Content:'])
+    expect(await render('<group delimiter=" "><text value="Content:"/><text variable="volume"/></group>', [{}])).toEqual([''])
+  })
+
+  // A year suffix the registry has not given does not count, so "n.d." stays, as in citeproc-js.
+  // ⛔ It counted as an empty variable: "".
+  it('does not count a year suffix that is not there', async () => {
+    const layout = '<group delimiter="-"><text term="no date" form="short"/><text variable="year-suffix"/></group>'
+    expect(await render(layout, [{}, { 'year-suffix': 'a' }])).toEqual(['n.d.', 'n.d.-a'])
   })
 })
 

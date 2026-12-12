@@ -40,6 +40,10 @@ export function generate(ast, locale, options = {}) {
     body.push('')
   }
 
+  // What each group's variables and terms rendered, to suppress the group (GROUPS)
+  body.push(GROUPS)
+  body.push('')
+
   // _nameConfig: runtime name option resolution (global → section → element)
   body.push(`function _nameConfig(ctx, el) {
   const c = Object.assign({}, NAME_OPTS, ctx._secOpts || {}, el)
@@ -220,13 +224,10 @@ const SORT_NAMES = `
  * entry, or one cite of a citation), within the substitution too, and counts as empty for the groups
  * after it.
  *
- *   ctx._sup   each suppressed variable → the <names> that substituted it, which still sees it when
- *              it runs again (a group's check runs its children again)
+ *   ctx._sup   each suppressed variable → the <names> that substituted it, which still sees it
  *   ctx._rec   what the substitution being tried has rendered
- *   ctx._ns    the <names> with a <substitute> that rendered anything, for the groups around them
  *
- * A group's check runs its macros through _chk: read-only, it honours what earlier substitutions
- * suppressed and records nothing. With no ctx._sup (a sort key), nothing is suppressed.
+ * With no ctx._sup (a sort key), nothing is suppressed.
  */
 const SUBSTITUTION = `function _val(item, ctx, name) {
   const s = ctx._sup
@@ -242,15 +243,49 @@ function _get(item, ctx, name) {
 }
 
 function _sub(ctx, id) {
-  return ctx._sup ? { ...ctx, _in: id, _rec: ctx._chk ? null : new Set() } : ctx
+  return ctx._sup ? { ...ctx, _in: id, _rec: new Set() } : ctx
 }
 
 function _keep(ctx, sc, id) {
   if (sc._rec) for (const name of sc._rec) ctx._sup.set(name, id)
+}`
+
+/**
+ * Generated code for a group's suppression, CSL 1.0.2: a group is suppressed when it calls a
+ * variable and every variable it calls is empty, through its macros, its <choose> branches and its
+ * groups. What runs decides, as citeproc-js has it: each group has a frame, ctx._gf, where a
+ * variable that renders sets "ok" and one that renders nothing "called", and a term, a value or a
+ * label that renders sets "term". A group renders when a variable did, or when it has only terms.
+ * One that renders counts as a variable that did for the group around it; one suppressed, as the
+ * variables it called. A macro is a group of its own, as in citeproc-js: one that prints an empty
+ * edition and " ed." prints nothing. A year suffix counts only when there is one.
+ */
+const GROUPS = `function _frame(ctx) {
+  return (ctx._gf = { up: ctx._gf, ok: false, called: false, term: false })
 }
 
-function _chk(ctx) {
-  return ctx._sup ? { ...ctx, _chk: true, _rec: null } : ctx
+function _end(ctx, f) {
+  ctx._gf = f.up
+  const keep = f.ok || (f.term && !f.called)
+  if (f.up) {
+    if (keep) f.up.ok = true
+    else if (f.called) f.up.called = true
+  }
+  return keep
+}
+
+function _var(ctx, v, quiet) {
+  const f = ctx._gf
+  if (f) {
+    if (v) f.ok = true
+    else if (!quiet) f.called = true
+  }
+  return v
+}
+
+function _term(ctx, v) {
+  if (v && ctx._gf) ctx._gf.term = true
+  return v
 }`
 
 /**
@@ -352,7 +387,13 @@ function resolveNameOptions(ast, sectionNode) {
 function generateMacro(name, macro, ctx) {
   const safeName = 'macro_' + name.replace(/[^a-zA-Z0-9_]/g, '_')
   const body = generateChildren(macro.children, ctx, '  ')
-  return `function ${safeName}(item, ctx) {\n${body.code}\n  return ${body.expr}\n}`
+  // A macro is suppressed as a group is, as citeproc-js has it (GROUPS)
+  return `function ${safeName}(item, ctx) {
+  const _f = _frame(ctx)
+${body.code}
+  const _out = ${body.expr}
+  return _end(ctx, _f) ? _out : ''
+}`
 }
 
 // ── Bibliography generation ──────────────────────────────────────────────────
@@ -389,7 +430,7 @@ function generateBibliography(bibNode, ctx) {
   // conference paper with no month, printed "Academic Press,  2021" (citeproc-js: "Academic Press,
   // 2021").
   return `export function bibliography(item, ctx = {}) {
-  ctx = { ...ctx, _secOpts: BIB_NAME_OPTS, _L: _locale(ctx)${ctx.hasSubst ? ', _sup: new Map(), _ns: new Set()' : ''} }
+  ctx = { ...ctx, _secOpts: BIB_NAME_OPTS, _L: _locale(ctx)${ctx.hasSubst ? ', _sup: new Map()' : ''} }
 ${body.code}
 ${joinCode}${layout.prefix ? ` + ${JSON.stringify(layout.prefix)}` : ''}${layout.suffix ? ` + ${JSON.stringify(layout.suffix)}` : ''}
   const _norm = _normalizePunctuation(_raw, ctx._L)
@@ -469,7 +510,7 @@ function generateCitation(citNode, ctx) {
   const _outerCtx = { ...ctx, _secOpts: CIT_NAME_OPTS, _L: _locale(ctx) }
   const rendered = cites.map(cite => {
     ${ctx.hasSubst
-    ? `let ctx = { ..._outerCtx, _sup: new Map(), _ns: new Set() }
+    ? `let ctx = { ..._outerCtx, _sup: new Map() }
     if (cite._disambig) ctx._disambig = cite._disambig`
     : 'let ctx = cite._disambig ? { ..._outerCtx, _disambig: cite._disambig } : _outerCtx'}
     let item = cite.item || cite
@@ -500,11 +541,7 @@ function generateSortFunction(sort, ctx) {
     if (key.namesMin != null) names.etAlMin = parseInt(key.namesMin, 10)
     if (key.namesUseFirst != null) names.etAlUseFirst = parseInt(key.namesUseFirst, 10)
     if (key.namesUseLast != null) names.etAlUseLast = key.namesUseLast === 'true'
-    const extra = [
-      Object.keys(names).length ? `_keyNames: ${JSON.stringify(names)}` : '',
-      ctx.hasSubst ? '_ns: new Set()' : '',
-    ].filter(Boolean)
-    const kc = extra.length ? `{ ...c, ${extra.join(', ')} }` : 'c'
+    const kc = Object.keys(names).length ? `{ ...c, _keyNames: ${JSON.stringify(names)} }` : 'c'
     if (key.macro) {
       const safeName = 'macro_' + key.macro.replace(/[^a-zA-Z0-9_]/g, '_')
       return `  [(item, c) => stripFormatting(${safeName}(item, ${kc})), ${dir}]`
@@ -619,15 +656,18 @@ function generateTextElement(node, ctx, indent) {
       const accessor = read.expr
       valueExpr = `(${accessor} != null && ${accessor} !== '' ? String(${accessor}) : '')`
     }
+    // For the groups around it: the variable rendered, or was called and rendered nothing. A year
+    // suffix the registry has not given counts as neither (GROUPS).
+    valueExpr = `_var(ctx, ${valueExpr}${node.variable === 'year-suffix' ? ', true' : ''})`
   } else if (node.macro) {
     const safeName = 'macro_' + node.macro.replace(/[^a-zA-Z0-9_]/g, '_')
     valueExpr = `${safeName}(item, ctx)`
   } else if (node.term) {
     const termKey = node.form && node.form !== 'long' ? node.term + ':' + node.form : node.term
     ctx.reach.keys.add(termKey)
-    valueExpr = `getTerm(ctx._L, ${JSON.stringify(termKey)}${node.plural === 'true' ? ', true' : ''})`
+    valueExpr = `_term(ctx, getTerm(ctx._L, ${JSON.stringify(termKey)}${node.plural === 'true' ? ', true' : ''}))`
   } else if (node.value) {
-    valueExpr = JSON.stringify(node.value)
+    valueExpr = `_term(ctx, ${JSON.stringify(node.value)})`
   } else {
     return { code: '', expr: "''" }
   }
@@ -665,7 +705,7 @@ function generateNumberElement(node, ctx, indent) {
   const value = RANGE_VARIABLES.has(node.variable)
     ? `${accessor} != null && ${accessor} !== '' ? ${ranges(`String(${accessor})`, node.variable, ctx)} : ''`
     : `${accessor} != null ? String(${accessor}) : ''`
-  let code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = ${value}`
+  let code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = _var(ctx, ${value})`
 
   let expr = v
   if (node.form === 'ordinal' || node.form === 'long-ordinal') {
@@ -709,14 +749,15 @@ function generateLabelElement(node, ctx, indent) {
       ? '' : ` || (Array.isArray(${accessor}) && ${accessor}.length === 0)`
   })`
 
+  // For the groups around it, a label counts as a term (GROUPS)
   let code
   if (node.plural === 'always') {
-    code = `${indent}const ${v} = ${emptyCheck} ? '' : getTerm(ctx._L, ${termKey}, true)`
+    code = `${indent}const ${v} = _term(ctx, ${emptyCheck} ? '' : getTerm(ctx._L, ${termKey}, true))`
   } else if (node.plural === 'never') {
-    code = `${indent}const ${v} = ${emptyCheck} ? '' : getTerm(ctx._L, ${termKey})`
+    code = `${indent}const ${v} = _term(ctx, ${emptyCheck} ? '' : getTerm(ctx._L, ${termKey}))`
   } else {
     // contextual: plural from the variable's value (core's labelTerm)
-    code = `${indent}const ${v} = labelTerm(ctx._L, ${termKey}, ${accessor})`
+    code = `${indent}const ${v} = _term(ctx, labelTerm(ctx._L, ${termKey}, ${accessor}))`
   }
 
   let expr = v
@@ -733,97 +774,41 @@ function generateLabelElement(node, ctx, indent) {
 function generateGroupElement(node, ctx, indent) {
   const delimiter = node.delimiter ? JSON.stringify(node.delimiter) : "''"
   const g = ctx.freshVar('_g')
+  const f = ctx.freshVar('_f')
   const partsVar = ctx.freshVar('_gp')
-
-  // Check if any children are choose elements (need flattening)
-  const hasChoose = node.children.some(c => c.type === 'choose')
-
-  if (hasChoose) {
-    // Use parts-array approach: choose branches push multiple items
-    return generateGroupWithFlattenedChoose(node, ctx, indent, delimiter, g, partsVar)
-  }
-
-  // Simple path: no choose children
-  const children = generateChildren(node.children, ctx, indent)
-
-  // Determine which children call variables (for group suppression)
-  // CSL spec: suppress group if all CALLED VARIABLES are empty
-  // We check the variables directly, not the rendered output
-  const calledVars = collectCalledVariables(node.children, ctx)
-
-  let code = children.code
-
-  if (calledVars.length > 0) {
-    const checks = calledVars.map(v => {
-      if (v.startsWith('__macro__')) {
-        // For macros, check the rendered output (we can't know which vars they use), read-only
-        const safeName = 'macro_' + v.slice(9).replace(/[^a-zA-Z0-9_]/g, '_')
-        return `!${safeName}(item, ${ctx.hasSubst ? '_chk(ctx)' : 'ctx'})`
-      }
-      if (v.startsWith('__names__')) {
-        // A <names> with a <substitute> counts by what it rendered: CSL counts the substitution
-        return `!(ctx._ns && ctx._ns.has(${v.slice(9)}))`
-      }
-      const acc = checkRead(v, ctx)
-      // For name variables, also check array length
-      const nameVars = ['author', 'editor', 'translator', 'container-author',
-        'collection-editor', 'composer', 'director', 'illustrator',
-        'interviewer', 'recipient', 'reviewed-author']
-      const isNameVar = nameVars.includes(v)
-      return `(${acc} == null || ${acc} === ''${isNameVar ? ` || (Array.isArray(${acc}) && ${acc}.length === 0)` : ''})`
-    }).join(' && ')
-    code += `\n${indent}const ${g} = (${checks}) ? '' : [${children.parts.join(', ')}].filter(v => v !== '').join(${delimiter})`
-  } else {
-    code += `\n${indent}const ${g} = [${children.parts.join(', ')}].filter(v => v !== '').join(${delimiter})`
-  }
-
-  let expr = g
-  expr = applyFormatting(expr, node, ctx)
-  expr = applyAffixes(expr, node)
-
-  return { code, expr }
-}
-
-/**
- * Generate a group where choose elements are flattened —
- * branch children become individual group members.
- */
-function generateGroupWithFlattenedChoose(node, ctx, indent, delimiter, g, partsVar) {
   const lines = []
-  lines.push(`${indent}const ${partsVar} = []`)
 
-  for (const child of node.children) {
-    if (child.type === 'choose') {
-      // Flatten: each branch's children push individually to partsVar
-      for (let i = 0; i < child.conditions.length; i++) {
-        const cond = child.conditions[i]
-        const keyword = i === 0 ? 'if' : 'else if'
-        const test = generateConditionTest(cond, ctx)
-        lines.push(`${indent}${keyword} (${test}) {`)
-        for (const branchChild of cond.children) {
+  // The group's frame, where what renders in it is recorded (GROUPS); its parts are all rendered,
+  // macros included, before the frame closes
+  lines.push(`${indent}const ${f} = _frame(ctx)`)
+  if (node.children.some(c => c.type === 'choose')) {
+    // A <choose>'s branch children are the group's own parts, each apart by its delimiter
+    lines.push(`${indent}const ${partsVar} = []`)
+    for (const child of node.children) {
+      if (child.type !== 'choose') {
+        const result = generateElement(child, ctx, indent)
+        if (result.code) lines.push(result.code)
+        lines.push(`${indent}${partsVar}.push(${result.expr})`)
+        continue
+      }
+      const branches = child.conditions.map((cond, i) => [`${i === 0 ? 'if' : 'else if'} (${generateConditionTest(cond, ctx)})`, cond.children])
+      if (child.else) branches.push(['else', child.else.children])
+      for (const [head, children] of branches) {
+        lines.push(`${indent}${head} {`)
+        for (const branchChild of children) {
           const result = generateElement(branchChild, ctx, indent + '  ')
           if (result.code) lines.push(result.code)
           lines.push(`${indent}  ${partsVar}.push(${result.expr})`)
         }
         lines.push(`${indent}}`)
       }
-      if (child.else) {
-        lines.push(`${indent}else {`)
-        for (const branchChild of child.else.children) {
-          const result = generateElement(branchChild, ctx, indent + '  ')
-          if (result.code) lines.push(result.code)
-          lines.push(`${indent}  ${partsVar}.push(${result.expr})`)
-        }
-        lines.push(`${indent}}`)
-      }
-    } else {
-      const result = generateElement(child, ctx, indent)
-      if (result.code) lines.push(result.code)
-      lines.push(`${indent}${partsVar}.push(${result.expr})`)
     }
+  } else {
+    const children = generateChildren(node.children, ctx, indent)
+    if (children.code) lines.push(children.code)
+    lines.push(`${indent}const ${partsVar} = [${children.parts.join(', ')}]`)
   }
-
-  lines.push(`${indent}const ${g} = ${partsVar}.filter(v => v !== '').join(${delimiter})`)
+  lines.push(`${indent}const ${g} = _end(ctx, ${f}) ? ${partsVar}.filter(v => v !== '').join(${delimiter}) : ''`)
 
   let expr = g
   expr = applyFormatting(expr, node, ctx)
@@ -971,7 +956,6 @@ function generateNamesElement(node, ctx, indent) {
   // is suppressed for the rest of the entry (SUBSTITUTION). A child is tried only while nothing is.
   if (node.substitute) {
     const id = ++ctx.substIds
-    node._substId = id
     const done = ctx.freshVar('_s')
     lines.push(`${indent}if (!${v}) {`)
     lines.push(`${indent}  let ${done} = false`)
@@ -991,11 +975,10 @@ function generateNamesElement(node, ctx, indent) {
       lines.push(`${indent}    if (${v}) _keep(ctx, _sc, ${id})`)
       lines.push(`${indent}  }`)
     }
-    // For the groups around it: this <names> substituted, which counts even if it rendered nothing
-    lines.push(`${indent}  if (${done}) ctx._ns?.add(${id})`)
     lines.push(`${indent}}`)
-    lines.push(`${indent}if (${v}) ctx._ns?.add(${id})`)
   }
+  // For the groups around it: these names rendered, or were called and rendered nothing
+  lines.push(`${indent}_var(ctx, ${v})`)
 
   let expr = v
   expr = applyFormatting(expr, node, ctx)
@@ -1065,7 +1048,7 @@ function generateDateElement(node, ctx, indent) {
     const all = ['year', 'month', 'day'].every((p) => parts.includes(p))
     value = `(ctx._sort ? dateSortKey(${accessor}${all ? '' : ', ' + JSON.stringify(parts)}) : ${value})`
   }
-  const code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = ${accessor} ? ${value} : ''`
+  const code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = _var(ctx, ${accessor} ? ${value} : '')`
 
   let expr = v
   expr = applyFormatting(expr, node, ctx)
@@ -1183,77 +1166,3 @@ function variableToTermName(variable) {
   return map[variable] || variable
 }
 
-/**
- * Collect all variable names called by an array of nodes.
- * Used for group suppression: if all called variables are empty, suppress.
- */
-function collectCalledVariables(nodes, ctx) {
-  const vars = new Set()
-  for (const node of nodes) {
-    collectVarsFromNode(node, vars, ctx)
-  }
-  return [...vars]
-}
-
-function collectVarsFromNode(node, vars, ctx) {
-  if (!node) return
-
-  switch (node.type) {
-    case 'text':
-      if (node.variable) vars.add(node.variable)
-      // For macros, conservatively treat as calling a variable
-      // (we can't easily resolve which vars the macro uses)
-      if (node.macro) vars.add('__macro__' + node.macro)
-      break
-    case 'number':
-    case 'date':
-      if (node.variable) vars.add(node.variable)
-      break
-    case 'label':
-      if (node.variable) vars.add(node.variable)
-      break
-    case 'names':
-      for (const v of (node.variables || [])) vars.add(v)
-      if (node._substId) vars.add('__names__' + node._substId)
-      break
-    case 'group':
-      for (const child of (node.children || [])) collectVarsFromNode(child, vars, ctx)
-      break
-    case 'choose':
-      for (const cond of (node.conditions || [])) {
-        for (const child of (cond.children || [])) collectVarsFromNode(child, vars, ctx)
-      }
-      if (node.else) {
-        for (const child of (node.else.children || [])) collectVarsFromNode(child, vars, ctx)
-      }
-      break
-  }
-}
-
-/**
- * Check if a rendering element calls a variable (for group suppression).
- */
-function callsVariable(node, ctx) {
-  if (!node) return false
-
-  switch (node.type) {
-    case 'text':
-      if (node.variable) return true
-      if (node.macro) return true // Conservative: treat macros as calling variables
-      return false
-    case 'number':
-    case 'date':
-    case 'names':
-      return true
-    case 'label':
-      return !!node.variable
-    case 'group':
-      return node.children?.some(c => callsVariable(c, ctx)) || false
-    case 'choose':
-      // Conservative: if any branch calls a variable
-      return (node.conditions?.some(c => c.children?.some(ch => callsVariable(ch, ctx))) ||
-              node.else?.children?.some(c => callsVariable(c, ctx))) || false
-    default:
-      return false
-  }
-}

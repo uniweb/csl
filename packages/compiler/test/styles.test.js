@@ -1240,3 +1240,35 @@ describe('bibliography order', () => {
     ])
   })
 })
+
+// ── Groups ───────────────────────────────────────────────────────────────────
+
+describe('groups', () => {
+  const styles = {}
+
+  beforeAll(async () => {
+    for (const name of ['elsevier-harvard', 'american-sociological-association', 'deutsche-gesellschaft-fur-psychologie']) {
+      styles[name] = await compileAndEval(readFileSync(join(fixturesDir, `${name}.csl`), 'utf-8'))
+    }
+  })
+
+  // Elsevier Harvard's edition is a group around a <choose> and the "ed" text: with no edition, the
+  // group calls only an empty variable. ⛔ "The design of everyday things, ed. Basic Books"
+  it('prints no edition for a book without one', () => {
+    const { edition, ...plain } = book
+    expect(styles['elsevier-harvard'].bibliography(plain).text).toBe('Norman, D. A., 2013. The design of everyday things. Basic Books, New York.')
+    expect(styles['elsevier-harvard'].bibliography(book).text).toBe('Norman, D. A., 2013. The design of everyday things, 2nd ed. Basic Books, New York.')
+  })
+
+  // The "no date" term and the year suffix are a group; one the registry has not given does not
+  // suppress it. ⛔ "Doe, Jane. Undated Work.", "(Doe)"; "Doe, J.Undated work.", "(Doe)"
+  it('prints "n.d." for an undated work', () => {
+    const undated = { type: 'book', title: 'Undated work', author: [{ family: 'Doe', given: 'Jane' }], publisher: 'Somewhere Press' }
+    const asa = styles['american-sociological-association']
+    expect(asa.bibliography(undated).text).toBe('Doe, Jane. n.d. Undated Work. Somewhere Press.')
+    expect(asa.citation([{ item: undated }]).text).toBe('(Doe n.d.)')
+    const dgps = styles['deutsche-gesellschaft-fur-psychologie']
+    expect(dgps.bibliography(undated).text).toBe('Doe, J. (n. d.). Undated work. Somewhere Press.')
+    expect(dgps.citation([{ item: undated }]).text).toBe('(Doe, n. d.)')
+  })
+})

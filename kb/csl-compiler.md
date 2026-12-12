@@ -415,7 +415,7 @@ These constructs compile to efficient JS and cover the vast majority of real-wor
 | **Conditionals: match** | `match="any"`, `"all"`, `"none"` | `||`, `&&`, `!()` operators |
 | **Macros** | `cs:macro` | Inlined functions (or named if recursive/reused) |
 | **Groups** | `cs:group` | Array collect → filter empties → join with delimiter |
-| **Group suppression** | (implicit) | If all called variables empty, suppress entire group |
+| **Group suppression** | (implicit) | A group that calls a variable, through its macros, `<choose>` branches and groups, is suppressed when every variable it calls is empty; decided as the style runs, a macro too |
 | **Names** | `cs:names`, `cs:name`, `cs:et-al` | Name-formatting functions with config baked in |
 | **Name forms** | `form="short"`, `"long"`, `"count"` | Branching in name formatter |
 | **Et-al abbreviation** | `et-al-min`, `et-al-use-first`, `et-al-use-last` | Baked into name formatter as constants |
