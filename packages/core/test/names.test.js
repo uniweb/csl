@@ -329,6 +329,48 @@ describe('a name\'s parts', () => {
   })
 })
 
+// Initials as citeproc-js makes them (CSL suite name_Initials*, name_CeltsAndToffs*, name_SplitInitials)
+describe('initials', () => {
+  const name = (given, cfg, extra = {}) => formatNames([{ family: 'Doe', given, ...extra }], { nameAsSortOrder: 'all', ...cfg })
+
+  // Each initial, then initialize-with; the space at the end dropped. ⛔ "Doe, J. A." with "."
+  it('follows each initial with initialize-with', () => {
+    expect(name('John Andrew', { initializeWith: '.' })).toBe('Doe, J.A.')
+    expect(name('John Andrew', { initializeWith: '. ' })).toBe('Doe, J. A.')
+    expect(name('John Andrew', { initializeWith: '' })).toBe('Doe, JA')
+  })
+
+  // A hyphen stays, unless the style's initialize-with-hyphen is "false". ⛔ "Doe, J-P" with "false"
+  it('keeps a hyphen between initials, unless initialize-with-hyphen is false', () => {
+    expect(name('Jean-Paul', { initializeWith: '' })).toBe('Doe, J-P')
+    expect(name('Jean-Paul', { initializeWith: '', initializeWithHyphen: false })).toBe('Doe, JP')
+  })
+
+  // Initials written together are initials apart; an abbreviation stays whole; a word in capitals is
+  // its first letter; a word in lowercase stays. ⛔ "Doe, P. A.", "Doe, P.", "Doe, M.", "Doe, J. D."
+  it('reads initials, abbreviations and words in capitals as citeproc-js does', () => {
+    expect(name('Peter A.B.', { initializeWith: '. ' })).toBe('Doe, P. A. B.')
+    expect(name('Ph.M.E.', { initializeWith: '. ' })).toBe('Doe, Ph. M. E.')
+    expect(name('ME.', { initializeWith: '.' })).toBe('Doe, ME.')
+    expect(name('ME', { initializeWith: '.' })).toBe('Doe, M.')
+    expect(name('John de', { initializeWith: '. ' })).toBe('Doe, J. de')
+  })
+
+  // CSL: with initialize="false", initialize-with still follows the initials in the full name.
+  // ⛔ "Doe, James T", "Doe, J R R"
+  it('adds initialize-with to the initials of a name it does not initialize', () => {
+    expect(name('James T', { initialize: false, initializeWith: '. ' })).toBe('Doe, James T.')
+    expect(name('J R R', { initialize: false, initializeWith: '.' })).toBe('Doe, J.R.R.')
+  })
+
+  // A suffix's abbreviation takes initialize-with, as in citeproc-js: Vancouver's "King ML Jr".
+  // ⛔ "Doe, ML, Jr."
+  it('gives a suffix\'s abbreviation initialize-with', () => {
+    expect(name('Martin Luther', { initializeWith: '' }, { suffix: 'Jr.' })).toBe('Doe, ML, Jr')
+    expect(name('Martin Luther', { initializeWith: '. ' }, { suffix: 'Jr.' })).toBe('Doe, M. L., Jr.')
+  })
+})
+
 describe('a name list as a sort key', () => {
   const gogh = { family: 'Gogh', given: 'Vincent', 'non-dropping-particle': 'van', suffix: 'III' }
   const humboldt = { family: 'Humboldt', given: 'Alexander', 'dropping-particle': 'von' }

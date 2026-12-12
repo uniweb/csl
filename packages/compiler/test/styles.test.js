@@ -435,10 +435,11 @@ describe('Harvard - Cite Them Right 12th edition', () => {
     expect(style.meta.class).toBe('in-text')
   })
 
+  // initialize-with=".": the initials follow each other, "J.A." ⛔ "Smith, J. A. and Jones, B. C."
   it('formats article-journal bibliography', () => {
     const bib = style.bibliography(article)
     expect(bib.text).toBe(
-      'Smith, J. A. and Jones, B. C. (2024) \u201cNeural correlates of consciousness,\u201d Nature Neuroscience, 27(3), pp. 45\u201367. Available at: https://doi.org/10.1038/nn.2024.'
+      'Smith, J.A. and Jones, B.C. (2024) \u201cNeural correlates of consciousness,\u201d Nature Neuroscience, 27(3), pp. 45\u201367. Available at: https://doi.org/10.1038/nn.2024.'
     )
   })
 
@@ -455,14 +456,14 @@ describe('Harvard - Cite Them Right 12th edition', () => {
     const csl = readFileSync(join(fixturesDir, 'harvard.csl'), 'utf-8')
     const british = await compileAndEval(csl, { locale: 'en-GB' })
     expect(british.bibliography(article).text).toBe(
-      'Smith, J. A. and Jones, B. C. (2024) \u2018Neural correlates of consciousness\u2019, Nature Neuroscience, 27(3), pp. 45\u201367. Available at: https://doi.org/10.1038/nn.2024.'
+      'Smith, J.A. and Jones, B.C. (2024) \u2018Neural correlates of consciousness\u2019, Nature Neuroscience, 27(3), pp. 45\u201367. Available at: https://doi.org/10.1038/nn.2024.'
     )
   })
 
   it('formats book bibliography', () => {
     const bib = style.bibliography(book)
     expect(bib.text).toBe(
-      'Norman, D. A. (2013) The design of everyday things. 2nd ed. New York: Basic Books.'
+      'Norman, D.A. (2013) The design of everyday things. 2nd ed. New York: Basic Books.'
     )
   })
 
@@ -786,8 +787,9 @@ describe('Elsevier Harvard', () => {
 
   it('formats article-journal bibliography', () => {
     const bib = style.bibliography(article)
-    expect(bib.text).toContain('Smith, J. A.')
-    expect(bib.text).toContain('Jones, B. C.')
+    // initialize-with=".": "J.A." ⛔ "Smith, J. A."
+    expect(bib.text).toContain('Smith, J.A.')
+    expect(bib.text).toContain('Jones, B.C.')
     expect(bib.text).toContain('2024')
     expect(bib.text).toContain('Neural correlates of consciousness')
     expect(bib.text).toContain('Nature Neuroscience')
@@ -795,7 +797,7 @@ describe('Elsevier Harvard', () => {
 
   it('formats book bibliography', () => {
     const bib = style.bibliography(book)
-    expect(bib.text).toContain('Norman, D. A.')
+    expect(bib.text).toContain('Norman, D.A.')
     expect(bib.text).toContain('2013')
     expect(bib.text).toContain('design of everyday things')
     expect(bib.text).toContain('Basic Books')
@@ -898,8 +900,9 @@ describe('Cell', () => {
 
   it('formats article-journal bibliography', () => {
     const bib = style.bibliography(article)
-    expect(bib.text).toContain('Smith, J. A.')
-    expect(bib.text).toContain('Jones, B. C.')
+    // initialize-with=".": "J.A." ⛔ "Smith, J. A."
+    expect(bib.text).toContain('Smith, J.A.')
+    expect(bib.text).toContain('Jones, B.C.')
     expect(bib.text).toContain('(2024)')
     expect(bib.text).toContain('Neural correlates of consciousness')
     expect(bib.text).toContain('Nature Neuroscience')
@@ -907,7 +910,7 @@ describe('Cell', () => {
 
   it('formats book bibliography', () => {
     const bib = style.bibliography(book)
-    expect(bib.text).toContain('Norman, D. A.')
+    expect(bib.text).toContain('Norman, D.A.')
     expect(bib.text).toContain('(2013)')
     expect(bib.text).toContain('design of everyday things')
   })
@@ -1256,8 +1259,8 @@ describe('groups', () => {
   // group calls only an empty variable. ⛔ "The design of everyday things, ed. Basic Books"
   it('prints no edition for a book without one', () => {
     const { edition, ...plain } = book
-    expect(styles['elsevier-harvard'].bibliography(plain).text).toBe('Norman, D. A., 2013. The design of everyday things. Basic Books, New York.')
-    expect(styles['elsevier-harvard'].bibliography(book).text).toBe('Norman, D. A., 2013. The design of everyday things, 2nd ed. Basic Books, New York.')
+    expect(styles['elsevier-harvard'].bibliography(plain).text).toBe('Norman, D.A., 2013. The design of everyday things. Basic Books, New York.')
+    expect(styles['elsevier-harvard'].bibliography(book).text).toBe('Norman, D.A., 2013. The design of everyday things, 2nd ed. Basic Books, New York.')
   })
 
   // The "no date" term and the year suffix are a group; one the registry has not given does not
@@ -1299,5 +1302,31 @@ describe('short forms', () => {
     expect(styles.vancouver.bibliography(abbreviated).text).toBe('[1] Smith JA, Jones BC. Neural correlates of consciousness. Nat Neurosci 2024;27:45\u201367. https://doi.org/10.1038/nn.2024.')
     expect(styles.nature.bibliography(abbreviated).text).toBe('1. Smith, J. A. & Jones, B. C. Neural correlates of consciousness. Nat. Neurosci. 27, 45\u201367 (2024).')
     expect(styles.apa.bibliography(abbreviated).text).toContain('Nature Neuroscience, 27(3)')
+  })
+})
+
+// ── Initials ─────────────────────────────────────────────────────────────────
+
+describe('initials', () => {
+  const styles = {}
+
+  beforeAll(async () => {
+    for (const name of ['ama', 'springer-basic-author-date']) {
+      styles[name] = await compileAndEval(readFileSync(join(fixturesDir, `${name}.csl`), 'utf-8'))
+    }
+  })
+
+  // AMA's initialize-with-hyphen="false": a hyphenated given name's initials together, as citeproc-js
+  // prints them. ⛔ "Sartre J-P"
+  it('joins a hyphenated given name\'s initials where the style says', () => {
+    const item = { id: 'h', type: 'article-journal', title: 'Hyphenated given names', author: [{ family: 'Sartre', given: 'Jean-Paul' }, { family: 'Lévi-Strauss', given: 'Claude' }], 'container-title': 'Les Temps Modernes', volume: '15', page: '1-30', issued: { 'date-parts': [[1960]] }, 'citation-number': 1 }
+    expect(styles.ama.bibliography(item).text).toBe('1. Sartre JP, Lévi-Strauss C. Hyphenated given names. Les Temps Modernes. 1960;15:1-30.')
+  })
+
+  // initialize-with="": a suffix's abbreviation has no period either, as citeproc-js prints it.
+  // ⛔ "King ML Jr. (1964)"
+  it('gives a suffix initialize-with', () => {
+    const item = { id: 'k', type: 'book', title: 'Stride toward freedom', author: [{ family: 'King', given: 'Martin Luther', suffix: 'Jr.' }], issued: { 'date-parts': [[1958]] }, publisher: 'Harper & Row' }
+    expect(styles['springer-basic-author-date'].bibliography(item).text).toBe('King ML Jr (1958) Stride toward freedom. Harper & Row')
   })
 })

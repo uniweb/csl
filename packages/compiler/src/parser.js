@@ -36,6 +36,8 @@ function parseStyle(el) {
     version: attr(el, 'version'),
     defaultLocale: attr(el, 'default-locale') || 'en-US',
     demoteNonDroppingParticle: attr(el, 'demote-non-dropping-particle') || 'display-and-sort',
+    // "Jean-Pierre" initialized as "J.-P.", or with "false", "J. P."
+    initializeWithHyphen: attr(el, 'initialize-with-hyphen') !== 'false',
     // Inheritable name options (global defaults)
     nameOptions: parseInheritableNameOptions(el),
     pageRangeFormat: attr(el, 'page-range-format'),

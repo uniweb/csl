@@ -51,7 +51,7 @@ formatNames(
 // With demoteNonDroppingParticle: 'never' (or 'sort-only'): "de la Cruz, Maria; King, Martin Luther, Jr."
 ```
 
-**Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `nameAsSortOrder`, `sortSeparator`, `demoteNonDroppingParticle`, `nameParts`, `form`, `sortKey` (the names as a sort key, each one's parts apart: see [Sorting](#sorting)).
+**Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `initializeWithHyphen`, `nameAsSortOrder`, `sortSeparator`, `demoteNonDroppingParticle`, `nameParts`, `form`, `sortKey` (the names as a sort key, each one's parts apart: see [Sorting](#sorting)).
 
 ### Date formatting
 

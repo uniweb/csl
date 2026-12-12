@@ -422,6 +422,7 @@ These constructs compile to efficient JS and cover the vast majority of real-wor
 | **Et-al abbreviation** | `et-al-min`, `et-al-use-first`, `et-al-use-last` | Baked into name formatter as constants |
 | **Name ordering** | `name-as-sort-order` | Baked into name formatter |
 | **Name parts** | `cs:name-part` (given/family) | Formatting applied to respective parts |
+| **Initials** | `initialize`, `initialize-with`, `initialize-with-hyphen` | As citeproc-js makes them: each initial, then initialize-with ("J.A." with ".", "J. A." with ". "); a given name's initials and abbreviations read as such ("A.B." is two initials, "Ph." stays whole); with `initialize="false"`, initialize-with after the initials alone ("James T."); a suffix's abbreviation too ("Jr" with "") |
 | **Substitute** | `cs:substitute` | Fallback chain: the first child that renders anything is used; what it rendered is suppressed for the rest of the entry (or of the cite), and counts as empty for the groups after it |
 | **Dates** | `cs:date`, `cs:date-part` | Date-formatting function with locale parts inlined |
 | **Date forms** | `form="numeric"`, `"text"` | Localized format baked in |

@@ -16,6 +16,8 @@
  * @param {boolean} [config.etAlUseLast] - Show "…, Last" pattern (no "and")
  * @param {boolean} [config.initialize=true] - Abbreviate given names
  * @param {string} [config.initializeWith] - String after initials (e.g. '. ')
+ * @param {boolean} [config.initializeWithHyphen=true] - The style's initialize-with-hyphen: false
+ *   initializes "Jean-Pierre" as "J. P.", not "J.-P."
  * @param {string} [config.nameAsSortOrder] - 'first'|'all' → "Family, Given" ordering
  * @param {string} [config.sortSeparator=', '] - Separator in inverted names
  * @param {string} [config.demoteNonDroppingParticle='display-and-sort'] - 'never'|'sort-only'|'display-and-sort':
@@ -74,7 +76,7 @@ export function formatNames(names, config = {}) {
   if (config.sortKey) {
     return displayNames.map((name) => nameSortKey(name, {
       form,
-      initials: (str) => initialize && initializeWith != null && str ? initializeGiven(str, initializeWith) : str,
+      initials: (str) => initializeWith != null && str ? initializeGiven(str, initializeWith, !initialize, config.initializeWithHyphen) : str,
       demote: config.demoteNonDroppingParticle !== 'never',
     })).join('|')
   }
@@ -98,7 +100,9 @@ export function formatNames(names, config = {}) {
           nameInit = true
           nameInitWith = disambig.initializeWith ?? initializeWith ?? '. '
         } else {
-          nameInit = false // show full given names
+          // The full given name, as it is written (citeproc-js)
+          nameInit = false
+          nameInitWith = undefined
         }
       }
     }
@@ -107,6 +111,7 @@ export function formatNames(names, config = {}) {
       form: nameForm,
       initialize: nameInit,
       initializeWith: nameInitWith,
+      initializeWithHyphen: config.initializeWithHyphen,
       nameAsSortOrder,
       sortSeparator,
       demoteNonDroppingParticle,
@@ -194,14 +199,14 @@ const GIVEN_FIRST = /[0-9A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u052F\u0590-\u0
  * alone is not initialized ("Plato" stays whole), as in citeproc-js.
  */
 function formatSingleName(name, opts) {
-  const { form = 'long', initialize, initializeWith, nameAsSortOrder, sortSeparator = ', ', demoteNonDroppingParticle, index, nameParts = [] } = opts
+  const { form = 'long', initialize, initializeWith, initializeWithHyphen, nameAsSortOrder, sortSeparator = ', ', demoteNonDroppingParticle, index, nameParts = [] } = opts
   const familyPart = nameParts.find((np) => np.name === 'family')
   const givenPart = nameParts.find((np) => np.name === 'given')
   const asFamily = (str) => applyNamePartFormatting(str, familyPart)
   const asGiven = (str) => applyNamePartFormatting(str, givenPart)
-  // Initialize given names (e.g., "John Andrew" → "J. A.")
-  // initializeWith can be "" (empty string) for styles like Vancouver → "JA"
-  const initials = (str) => initialize && initializeWith != null && str ? initializeGiven(str, initializeWith) : str
+  // A given name's initials, with initialize-with ("John Andrew": "J. A." with ". ", "JA" with "");
+  // with initialize="false", its initials alone take initialize-with
+  const initials = (str) => initializeWith != null && str ? initializeGiven(str, initializeWith, !initialize, initializeWithHyphen) : str
 
   // A literal name (an institution's) is formatted as a family name
   if (name.literal) return asFamily(name.literal)
@@ -220,7 +225,9 @@ function formatSingleName(name, opts) {
   const dpRaw = name['dropping-particle'] || ''
   const ndp = asFamily(ndpRaw)
   const dp = asGiven(dpRaw)
-  const suffix = name.suffix || ''
+  // A suffix's abbreviation takes initialize-with as an initial does, as in citeproc-js: "Jr." is
+  // "Jr" with initialize-with=""
+  const suffix = name.suffix && initializeWith != null ? initializeGiven(name.suffix, initializeWith, true, initializeWithHyphen) : name.suffix || ''
   // The non-dropping particle and the family name: "van Gogh"
   const familyName = ndp ? ndp + glue(ndpRaw) + family : family
 
@@ -319,28 +326,84 @@ function applyNamePartFormatting(str, cfg) {
 }
 
 /**
- * Initialize given names.
- * "John Andrew" with ". " → "J. A."
- * "Jean-Pierre" with ". " → "J.-P."
+ * A given name's initials, as citeproc-js makes them: each word's first letter, then
+ * initialize-with, the space at the end dropped. "John Andrew" with ". " is "J. A.", with "." "J.A.",
+ * with "" "JA"; "Jean-Pierre" is "J.-P.", or "J. P." with initialize-with-hyphen="false". A word
+ * that is already an initial or an abbreviation stays one: "M.E" is "M. E.", "Ph." stays "Ph.",
+ * "ME." stays "ME."; a word in capitals is its first letter ("ME" is "M."); a word in lowercase is
+ * not initialized. With `normalizeOnly` (initialize="false"), the words stay whole and only the
+ * initials take initialize-with: "James T Kirk" has "James T.", as CSL says.
+ * ⛔ The initials were joined by a space whenever initialize-with was not empty ("J. A." for "."),
+ * and a word's first letter was its initial ("Peter A.B." was "P. A.", "Ph." was "P.").
+ *
+ * @param {string} name - the given name
+ * @param {string} terminator - initialize-with
+ * @param {boolean} [normalizeOnly] - initialize="false"
+ * @param {boolean} [hyphen=true] - initialize-with-hyphen
+ * @returns {string}
  */
-function initializeGiven(given, initWith) {
-  const trimmedInit = initWith.trimEnd()
-  // When initializeWith is empty (""), join initials without space (e.g., "JA")
-  // When it has content (". "), join with space (e.g., "J. A.")
-  const joinWith = initWith === '' ? '' : ' '
+function initializeGiven(name, terminator, normalizeOnly, hyphen = true) {
+  if (!name) return ''
+  // A name that does not start with a letter of a script that initializes stays whole
+  if (name === 'Lord' || name === 'Lady' || !(name[0] === '&' || GIVEN_FIRST.test(name[0]))) return name
+  if (hyphen === false) name = name.replace(/-/g, ' ')
+  name = name.replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ').replace(/-([a-z])/g, '\u2013$1')
+  // A period between two letters is a period and a space: "M.E" is "M. E"
+  name = name.replace(/\.(?=[^ ])/g, '. ')
+  // Words, and what is between them, alternately
+  const list = name.split(/([-\s]+)/)
+  // One word that ends in a capital, after its periods, is an initial: "M" is "M."
+  if (list.length === 1) {
+    const m = list[0].match(/[^.]+$/)
+    if (m && m[0].length === 1 && m[0] !== m[0].toLowerCase()) list[0] += '.'
+  }
+  const out = normalizeOnly ? normalizeInitials(list, terminator) : initials(list, terminator)
+  return out
+    .replace(/[\t\n\v\f\r \ufeff\u00a0]+$/, '')
+    .replace(/\s*-\s*/g, '-')
+    .replace(/[\t\n\v\f\r ]+/g, ' ')
+    .replace(/\u2013([a-z])/g, '-$1')
+}
 
-  return given
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(part => {
-      // Handle hyphenated names: "Jean-Pierre" → "J.-P."
-      if (part.includes('-')) {
-        return part
-          .split('-')
-          .map(sub => sub ? sub.charAt(0).toUpperCase() + trimmedInit : '')
-          .join('-')
-      }
-      return part.charAt(0).toUpperCase() + trimmedInit
-    })
-    .join(joinWith)
+/** Each word an initial, its separator initialize-with (a hyphen kept) */
+function initials(list, terminator) {
+  for (let i = 0; i < list.length; i += 2) {
+    const word = list[i]
+    if (!word) continue
+    // Its first letter, the letters after it, and a period
+    const m = /^(\p{L})(\p{L}*)(\.)*/u.exec(word)
+    // An abbreviation ("Ph.") stays whole
+    if (m && m[2] && m[3]) { m[1] += m[2]; m[2] = '' }
+    if (m && GIVEN_FIRST.test(m[1][0]) && m[1][0] === m[1][0].toUpperCase()) {
+      // A word in capitals is its first letter; one with capitals and then lowercase keeps the
+      // capitals after the first, lowercased: "MArie" is "Ma."
+      const lower = m[2].split('').findIndex((c) => c !== c.toUpperCase())
+      list[i] = m[1] + (lower > 0 ? m[2].slice(0, lower).toLowerCase() : '')
+      if (i < list.length - 1) list[i + 1] = list[i + 1].includes('-') ? terminator + '-' : terminator
+      else list.push(terminator)
+    } else if ((GIVEN_FIRST.test(word) || word.includes('-')) && (!m || !m[3])) {
+      list[i] = ' ' + word
+    }
+  }
+  return list.join('')
+}
+
+/** The words as they are, initialize-with after each initial or abbreviation */
+function normalizeInitials(list, terminator) {
+  const abbrev = list.map((w, i) => {
+    if (w.length > 1 && w.endsWith('.')) {
+      list[i] = w.replace(/^(.*)\.(.*)$/, '$1$2')
+      return true
+    }
+    return w.length === 1 && w.toUpperCase() === w
+  })
+  for (let i = 0; i < list.length; i += 2) {
+    if (!abbrev[i]) continue
+    if (i < list.length - 2) {
+      if (!abbrev[i + 2]) list[i + 1] += ' '
+      list[i + 1] = list[i + 2].length > 1 ? terminator + list[i + 1] : terminator
+    }
+    if (i === list.length - 1) list[i] += terminator
+  }
+  return list.join('')
 }

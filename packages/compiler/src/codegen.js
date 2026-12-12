@@ -25,12 +25,13 @@ export function generate(ast, locale, options = {}) {
   // The style's code comes first: writing it records which locale data it can reach
   const body = []
 
-  // Inheritable name options, and demote-non-dropping-particle, the style's alone; the formatter's
-  // default is CSL's, "display-and-sort"
+  // Inheritable name options, and demote-non-dropping-particle and initialize-with-hyphen, the
+  // style's alone; the formatter's defaults are CSL's, "display-and-sort" and "true"
   const globalNameOpts = resolveNameOptions(ast, null)
   if (ast.demoteNonDroppingParticle !== 'display-and-sort') {
     globalNameOpts.demoteNonDroppingParticle = ast.demoteNonDroppingParticle
   }
+  if (ast.initializeWithHyphen === false) globalNameOpts.initializeWithHyphen = false
   body.push(`const NAME_OPTS = ${JSON.stringify(globalNameOpts)}`)
   body.push('')
 
