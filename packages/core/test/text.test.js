@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { titleCase, sentenceCase, capitalize, applyTextCase, stripNocaseSpans } from '../src/text.js'
+import { toHtml, stripFormatting } from '../src/html.js'
 
 describe('titleCase', () => {
   it('returns empty for falsy input', () => {
@@ -87,6 +88,21 @@ describe('titleCase', () => {
 })
 
 describe('applyTextCase', () => {
+  // What a macro or a group renders: its variables' semantic spans, and their formatting.
+  // ⛔ The class name was cased, and the first word missed: "csl-TITLE", "Titlethe Art of War",
+  // "titlethe art of war" (capitalize-first and sentence), "titlethe Art Of war"
+  it('cases text through its tokens, and keeps each semantic span\'s class name', () => {
+    const rendered = '\uE020title\uE021the art of \uE000war\uE001\uE022'
+    const html = (textCase) => toHtml(applyTextCase(rendered, textCase))
+    expect(html('uppercase')).toBe('<span class="csl-title">THE ART OF <i>WAR</i></span>')
+    expect(html('title')).toBe('<span class="csl-title">The Art of <i>War</i></span>')
+    expect(html('capitalize-first')).toBe('<span class="csl-title">The art of <i>war</i></span>')
+    expect(html('capitalize-all')).toBe('<span class="csl-title">The Art Of <i>War</i></span>')
+    expect(html('sentence')).toBe('<span class="csl-title">The art of <i>war</i></span>')
+    // ⛔ "homo sapiens in the wild"
+    expect(stripFormatting(applyTextCase('\uE000homo sapiens\uE001 in the wild', 'capitalize-first'))).toBe('Homo sapiens in the wild')
+  })
+
   // CSL title-cases English only: a language that does not start with "en", as citeproc-js reads
   // it (its first two letters), leaves the text as written. ⛔ "Syntax Und Stilistik"
   it('title-cases English text only', () => {
@@ -113,6 +129,13 @@ describe('sentenceCase', () => {
   it('capitalizes after colon+space', () => {
     expect(sentenceCase('MAIN TITLE: A SUBTITLE'))
       .toBe('Main title: A subtitle')
+  })
+})
+
+describe('sentenceCase and an acronym', () => {
+  // ⛔ "A study of dna, RNA (and atp) in cells"
+  it('keeps an acronym with punctuation around it', () => {
+    expect(sentenceCase('A Study of DNA, RNA (and ATP) in Cells')).toBe('A study of DNA, RNA (and ATP) in cells')
   })
 })
 

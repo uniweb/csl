@@ -14,6 +14,14 @@
 // Regex to split on nocase spans — captures the protected content
 const NOCASE_RE = /<span class="nocase">([\s\S]*?)<\/span>/g
 
+// A case transform reads through the formatting and semantic tokens in a string (U+E000-E00D,
+// U+E020-E022): its first character is the first past them, and a word that ends in a colon may
+// close tokens after it. A semantic open's class name is set aside first (applyTextCase).
+const FIRST_CHAR = /^([\uE000-\uE00D\uE020-\uE022]*)(.)/su
+const ENDS_WITH_COLON = /:[\uE000-\uE00D\uE020-\uE022]*$/
+// A word without the punctuation and the tokens around it, for the tests that read its letters
+const EDGES = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu
+
 /**
  * Apply a case transform while respecting nocase spans.
  * Splits the string on nocase boundaries, applies the transform to
@@ -208,7 +216,7 @@ export function sentenceCase(str) {
       for (const w of words) {
         if (w.trim()) {
           globalWordIdx++
-          afterColon = w.endsWith(':')
+          afterColon = ENDS_WITH_COLON.test(w)
         }
       }
       return seg.text
@@ -221,16 +229,17 @@ export function sentenceCase(str) {
 
       // First word or after colon: capitalize
       if (globalWordIdx === 1 || afterColon) {
-        afterColon = word.endsWith(':')
-        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+        afterColon = ENDS_WITH_COLON.test(word)
+        return _capitalizeInner(word.toLowerCase())
       }
 
-      if (word.endsWith(':')) afterColon = true
+      if (ENDS_WITH_COLON.test(word)) afterColon = true
 
+      const bare = word.replace(EDGES, '')
       // Preserve all-caps acronyms when string isn't entirely uppercase
-      if (/^[A-Z]{2,}$/.test(word) && !isAllCaps) return word
+      if (/^[A-Z]{2,}$/.test(bare) && !isAllCaps) return word
       // Preserve mixed-case words
-      if (/[a-z][A-Z]|[A-Z][a-z].*[A-Z]/.test(word)) return word
+      if (/[a-z][A-Z]|[A-Z][a-z].*[A-Z]/.test(bare)) return word
 
       return word.toLowerCase()
     }).join('')
@@ -248,19 +257,20 @@ function _sentenceCaseInner(str) {
     if (!word.trim()) return word
     wordIndex++
 
-    // Preserve all-caps words (acronyms) when string isn't entirely uppercase
-    if (/^[A-Z]{2,}$/.test(word) && !isAllCaps && wordIndex > 1) return word
+    const bare = word.replace(EDGES, '')
+    // Preserve all-caps words (acronyms) when string isn't entirely uppercase ("DNA,", "(DNA)")
+    if (/^[A-Z]{2,}$/.test(bare) && !isAllCaps && wordIndex > 1) return word
     // Preserve mixed-case words (e.g., "iPhone", "McDonald")
-    if (/[a-z][A-Z]|[A-Z][a-z].*[A-Z]/.test(word) && wordIndex > 1) return word
+    if (/[a-z][A-Z]|[A-Z][a-z].*[A-Z]/.test(bare) && wordIndex > 1) return word
 
     // First word or after colon: capitalize
     if (wordIndex === 1 || afterColon) {
       afterColon = false
       // First word all-caps in non-all-caps string: capitalize normally
-      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+      return _capitalizeInner(word.toLowerCase())
     }
 
-    if (word.endsWith(':')) {
+    if (ENDS_WITH_COLON.test(word)) {
       afterColon = true
     }
 
@@ -282,7 +292,8 @@ export function capitalize(str) {
 
 function _capitalizeInner(str) {
   if (!str) return ''
-  return str.charAt(0).toUpperCase() + str.slice(1)
+  // The first character past the tokens before it
+  return str.replace(FIRST_CHAR, (m, tokens, c) => tokens + c.toUpperCase())
 }
 
 /**
@@ -303,6 +314,18 @@ function _capitalizeInner(str) {
 export function applyTextCase(str, textCase, lang) {
   if (!str || !textCase) return str || ''
   if (textCase === 'title' && lang && !/^en/i.test(lang)) return stripNocaseSpans(str)
+  // What a macro or a group renders has its variables' semantic spans: each open's class name is
+  // set aside, and put back as it was. ⛔ It was cased: "csl-TITLE", "csl-Title"
+  const classes = []
+  const cased = caseText(str.replace(SEMANTIC_OPEN, (open) => classes.push(open) && '\uE020'), textCase)
+  let i = 0
+  return classes.length ? cased.replace(/\uE020/g, () => classes[i++]) : cased
+}
+
+/** A semantic span's open, with its class name */
+const SEMANTIC_OPEN = /\uE020[^\uE021]*\uE021/g
+
+function caseText(str, textCase) {
   switch (textCase) {
     case 'lowercase': return withNocaseProtection(str, s => s.toLowerCase())
     case 'uppercase': return withNocaseProtection(str, s => s.toUpperCase())

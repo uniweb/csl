@@ -75,7 +75,7 @@ All transforms respect `<span class="nocase">` protection in CSL-JSON values —
 
 #### `applyTextCase(str, textCase, lang?)`
 
-Unified entry point for all CSL text-case values. Title case is for English only (CSL 1.0.2): given a `lang` that does not start with "en" (an item's `language`, or the language of the locale a style formats in), `'title'` leaves the text as written. A compiled style passes it for each variable it title-cases.
+Unified entry point for all CSL text-case values. It cases what a compiled style's macro or group renders through its formatting tokens, and keeps each semantic span's class name as written (`<span class="csl-title">` under `uppercase`). Title case is for English only (CSL 1.0.2): given a `lang` that does not start with "en" (an item's `language`, or the language of the locale a style formats in), `'title'` leaves the text as written. A compiled style passes it for each variable it title-cases.
 
 ```javascript
 import { applyTextCase } from '@citestyle/core'
@@ -93,7 +93,7 @@ applyTextCase('Syntax und Stilistik', 'title', 'de')   // "Syntax und Stilistik"
 #### Individual transforms
 
 - **`titleCase(str)`** — Title case with stop-word handling, as CSL 1.0.2 and citeproc-js case it: each part of a hyphenated, dashed or slashed word is a word ("Self-Evaluation", "Out-of-Fashion"); a stop word after a colon, a question mark or an exclamation mark is capitalized; lowercase name particles (von, van, de) and a lone Greek letter ("β-Carotene") stay as written. Preserves acronyms, nocase spans and markup tags (`<i>`, `<sc>`).
-- **`sentenceCase(str)`** — Lowercase all but first word. Preserves all-caps acronyms (DNA, USA) in mixed-case input.
+- **`sentenceCase(str)`** — Lowercase all but first word. Preserves all-caps acronyms (DNA, USA) in mixed-case input, with punctuation around them ("DNA,", "(ATP)").
 - **`capitalize(str)`** — Capitalize the first character.
 - **`stripNocaseSpans(str)`** — Remove `<span class="nocase">` tags without changing case. Used when a value passes through without any text-case transform.
 

@@ -562,6 +562,24 @@ describe('markup in a value', () => {
   })
 })
 
+describe('text-case on a macro', () => {
+  // A macro's text has its variables' semantic spans. ⛔ Their class names were cased, and the
+  // first word missed: "<span class=\"csl-TITLE\">", "the Art of War" in "<span class=\"csl-Title\">"
+  it('cases the text, and keeps the class names', async () => {
+    const style = (textCase) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Macro Case</title><id>macro-case</id></info>
+  <macro name="title"><text variable="title"/></macro>
+  <citation><layout><text macro="title" text-case="${textCase}"/></layout></citation>
+</style>`
+    const cite = [{ item: { id: 'a', type: 'book', title: 'the art of war' } }]
+    expect((await compileAndEval(style('uppercase'))).citation(cite).html)
+      .toBe('<span class="csl-citation"><span class="csl-title">THE ART OF WAR</span></span>')
+    expect((await compileAndEval(style('title'))).citation(cite).html)
+      .toBe('<span class="csl-citation"><span class="csl-title">The Art of War</span></span>')
+  })
+})
+
 describe('title case and an item\'s language', () => {
   const style = (defaultLocale) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${defaultLocale ? ` default-locale="${defaultLocale}"` : ''}>
