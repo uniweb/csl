@@ -137,6 +137,8 @@ Format a citation cluster, in `ctx.locale` if given, else the registry's locale.
 | `prefix` | string | Text inserted before the citation |
 | `suffix` | string | Text appended after the citation |
 
+The cites print in the order the style's citation `<sort>` gives, when it has one (APA's, by author and date: `(Adams, 2019; Smith, 2020, 2021)`), and in the order given where its keys do not tell them apart.
+
 Returns `{ text: string, html: string }`.
 
 ### `registry.getBibliography(ctx?)`
@@ -172,6 +174,7 @@ Format a single citation cluster without a registry. Each cite must include an `
 
 - **Citation numbering** — Numeric styles (IEEE, Vancouver) get auto-assigned `[1]`, `[2]`, etc. in insertion order
 - **Bibliography sorting** — Uses the style's compiled sort comparator (alphabetical for APA, insertion-order for IEEE, etc.)
+- **Citation sorting** — Orders a citation's cites by the style's citation `<sort>`, before collapsing them
 - **Year-suffix disambiguation** — When two items share the same author(s) and year, the registry assigns suffixes: Smith (2024a), Smith (2024b)
 - **Name disambiguation** — Expands initials or adds names to distinguish ambiguous citations, following the style's `disambiguate-add-givenname` rules (5 rule variants supported)
 - **Cite collapsing** — Numeric ranges: `[1, 2, 3, 5]` → `[1-3, 5]`. Author-date grouping: `(Smith 2020; Smith 2021)` → `(Smith 2020, 2021)`

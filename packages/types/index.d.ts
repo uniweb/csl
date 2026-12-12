@@ -283,6 +283,11 @@ export interface CompiledStyle {
   citation?: (cites: CiteRef[], ctx?: FormatContext) => FormattedCitation
   /** Sort comparator for bibliography ordering. Its sort keys render in `ctx.locale`, when given. */
   bibliographySort?: (a: CslItem, b: CslItem, ctx?: FormatContext) => number
+  /**
+   * Sort comparator of the citation's `<sort>`, when the style has one: `citation()` orders its cites
+   * by it, and so does the registry before it collapses them.
+   */
+  citationSort?: (a: CslItem, b: CslItem, ctx?: FormatContext) => number
 }
 
 // ---------------------------------------------------------------------------

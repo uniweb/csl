@@ -437,7 +437,7 @@ These constructs compile to efficient JS and cover the vast majority of real-wor
 | **Strip-periods** | `strip-periods="true"` | String replace |
 | **Delimiter** | `delimiter=", "` | Join logic |
 | **Display** | `display="block"`, `"indent"`, etc. | CSS class mapping |
-| **Sorting** | `cs:sort`, `cs:key` | Compiled comparator function |
+| **Sorting** | `cs:sort`, `cs:key` | Compiled comparator functions: `bibliographySort`, and `citationSort`, by which `citation()` orders its cites (a stable sort) |
 | **Locale terms** | `cs:term` (with form, plural) | Inlined string constants |
 | **Locale fallback** | Style → locale file → en-US | At format time, with CSL's precedence: the default locale (inlined as a pack) or a locale pack passed as `locale` |
 | **Inheritable name options** | Global → citation/bibliography → names | Resolved at compile time (flattened) |

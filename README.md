@@ -286,7 +286,7 @@ The compiler reads a `.csl` XML file and emits a JavaScript module. Every CSL co
 | `<text variable="title" font-style="italic">` | `<i>${escapeHtml(item.title)}</i>` |
 | Locale terms (`"et al."`, month names) | Read at format time: the en-US terms the style can reach are inlined, a locale pack supplies another language's |
 
-The compiled module exports `bibliography()`, `citation()`, and `bibliographySort()` — pure functions that take CSL-JSON items and return structured output. No XML. No interpretation. Just function calls.
+The compiled module exports `bibliography()`, `citation()`, `bibliographySort()` and, when the style sorts its citations, `citationSort()` — pure functions that take CSL-JSON items and return structured output. No XML. No interpretation. Just function calls.
 
 ## CSL coverage
 

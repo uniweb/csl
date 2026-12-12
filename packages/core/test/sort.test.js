@@ -23,6 +23,14 @@ describe('compareByKeys', () => {
     expect(sorted(['b', '', 'a'], -1)).toEqual(['b', 'a', ''])
   })
 
+  // A CSL-JSON value's markup is not part of its key, as in citeproc-js (CSL suite sort_StripMarkup).
+  // ⛔ "<" sorts before the letters: "A Full <i>Anonymous</i> Life" came first
+  it('compares a value without its markup', () => {
+    expect(sorted(['A Full <i>Anonymous</i> Life', 'A Full Ambition'])).toEqual(['A Full Ambition', 'A Full <i>Anonymous</i> Life'])
+    expect(sorted(['<span class="nocase">Zeta</span>', 'Alpha'])).toEqual(['Alpha', '<span class="nocase">Zeta</span>'])
+    expect(sorted(['x < y', 'x a'])).toEqual(['x < y', 'x a'])
+  })
+
   it('goes to the next key when one ties, and returns 0 when all do', () => {
     const keys = [[(item) => item.name, 1], [(item) => item.year, -1]]
     const a = { name: 'Smith', year: '2020' }

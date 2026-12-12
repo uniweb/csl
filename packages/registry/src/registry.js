@@ -150,6 +150,12 @@ export function createRegistry(style, options = {}) {
       return citeObj
     })
 
+    // The citation's <sort> orders its cites before they collapse: style.citation() sorts them too,
+    // and the collapsing below groups the ones that end up next to each other
+    if (style.citationSort && resolvedCites.length > 1) {
+      resolvedCites.sort((a, b) => style.citationSort(a.item, b.item, ctx))
+    }
+
     // Decide whether to suppress the author across the whole cluster.
     const allCitesSuppress = resolvedCites.length > 0 &&
       resolvedCites.every(c => c.suppressAuthor)

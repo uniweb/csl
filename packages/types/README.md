@@ -25,7 +25,7 @@ npm install -D @citestyle/types
 
 | Type | Description |
 |---|---|
-| `CompiledStyle` | A compiled style module: `meta`, `bibliography()`, `citation()`, `bibliographySort()` |
+| `CompiledStyle` | A compiled style module: `meta`, `bibliography()`, `citation()`, `bibliographySort()`, `citationSort()` |
 | `StyleMeta` | Style metadata: `id`, `title`, `class`, disambiguation settings, collapse mode, delimiters |
 | `FormattedEntry` | Bibliography output: `{ text, html, parts, links }` |
 | `FormattedCitation` | Citation output: `{ text, html }` |

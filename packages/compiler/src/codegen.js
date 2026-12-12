@@ -146,9 +146,10 @@ function createCodegenContext(ast, locale) {
     // substitution (see SUBSTITUTION)
     ...substitution(ast),
     substIds: 0,
-    // Whether the bibliography's sort keys render anything (a macro, or a name variable's names): the
-    // code they run then has a sort key's form, which ctx._sort asks for (see generateSortFunction)
-    sorting: !!ast.bibliography?.sort?.keys.some((k) => k.macro || NAME_VARIABLES.has(k.variable)),
+    // Whether the bibliography's or the citation's sort keys render anything (a macro, or a name
+    // variable's names): the code they run then has a sort key's form, which ctx._sort asks for (see
+    // generateSortFunction)
+    sorting: [ast.bibliography, ast.citation].some((s) => s?.sort?.keys.some((k) => k.macro || NAME_VARIABLES.has(k.variable))),
   }
 }
 
@@ -416,7 +417,7 @@ function generateBibliography(bibNode, ctx) {
   const delimiter = layout.delimiter ? JSON.stringify(layout.delimiter) : '""'
   const secondFieldAlign = bibNode.secondFieldAlign
 
-  const sortCode = bibNode.sort ? generateSortFunction(bibNode.sort, ctx) : ''
+  const sortCode = bibNode.sort ? generateSortFunction(bibNode.sort, 'bibliographySort', 'SORT_KEYS', 'BIB_NAME_OPTS') : ''
 
   // When second-field-align is set, the first layout element (typically citation-number)
   // is separated from the rest by a space in text output
@@ -515,9 +516,15 @@ function generateCitation(citNode, ctx) {
   const body = generateChildren(layout.children, ctx, '    ')
   const citeDelimiter = layout.delimiter ? JSON.stringify(layout.delimiter) : '"; "'
   const isSuperscript = layout.verticalAlign === 'sup'
+  const sortCode = citNode.sort ? generateSortFunction(citNode.sort, 'citationSort', 'CITE_SORT_KEYS', 'CIT_NAME_OPTS') : ''
 
+  // The citation's <sort> orders its cites (CSL), keeping the order they are given in where its keys
+  // are alike (a stable sort).
+  // ⛔ It was not read: APA cited "(Zeta, 2019; Adams, 2018)", where its sort, by author, then date,
+  // gives "(Adams, 2018; Zeta, 2019)".
   return `export function citation(cites, ctx = {}) {
-  const _outerCtx = { ...ctx, _secOpts: CIT_NAME_OPTS, _L: _locale(ctx) }
+  const _outerCtx = { ...ctx, _secOpts: CIT_NAME_OPTS, _L: _locale(ctx) }${sortCode ? `
+  if (cites.length > 1) cites = [...cites].sort((a, b) => citationSort(a.item || a, b.item || b, ctx))` : ''}
   const rendered = cites.map(cite => {
     ${ctx.hasSubst
     ? `let ctx = { ..._outerCtx, _sup: new Map() }
@@ -533,12 +540,21 @@ ${body.code}
   const text = stripFormatting(_raw)
   const html = '<span class="csl-citation">${isSuperscript ? '<sup>' : ''}' + toHtml(_raw) + '${isSuperscript ? '</sup>' : ''}</span>'
   return { text, html }
-}`
+}${sortCode}`
 }
 
 // ── Sort generation ──────────────────────────────────────────────────────────
 
-function generateSortFunction(sort, ctx) {
+/**
+ * A section's comparator, from its <sort>: `bibliographySort` or `citationSort`, compares two items by
+ * the keys, rendered with the section's name options.
+ *
+ * @param {object} sort - the parsed <sort>
+ * @param {string} name - the exported function
+ * @param {string} keysName - the constant its keys are in
+ * @param {string} nameOpts - the section's name options' constant
+ */
+function generateSortFunction(sort, name, keysName, nameOpts) {
   if (!sort.keys.length) return ''
 
   // Date variables that need special sort key extraction
@@ -571,12 +587,12 @@ function generateSortFunction(sort, ctx) {
   // Each key renders as a sort key (ctx._sort): its text without formatting, its names and dates as
   // CSL sorts them, compared in the locale's collation (core's compareByKeys)
   return `
-const SORT_KEYS = [
+const ${keysName} = [
 ${keys.join(',\n')}
 ]
 
-export function bibliographySort(a, b, ctx) {
-  return compareByKeys(a, b, SORT_KEYS, { _L: _locale(ctx), _secOpts: BIB_NAME_OPTS, _sort: true })
+export function ${name}(a, b, ctx) {
+  return compareByKeys(a, b, ${keysName}, { _L: _locale(ctx), _secOpts: ${nameOpts}, _sort: true })
 }`
 }
 

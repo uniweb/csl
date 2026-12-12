@@ -532,6 +532,38 @@ describe('bibliography sort', () => {
   })
 })
 
+describe('citation sort', () => {
+  const style = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Citation Sort Test</title><id>csort</id></info>
+  <macro name="authors"><names variable="author"><name form="short"/></names></macro>
+  <citation>
+    <sort><key macro="authors"/><key variable="issued" sort="descending"/></sort>
+    <layout delimiter="; "><group delimiter=" "><text macro="authors"/><date variable="issued"><date-part name="year"/></date><text variable="locator"/></group></layout>
+  </citation>
+</style>`
+  const book = (family, year) => ({ type: 'book', author: [{ family, given: 'Al' }], issued: { 'date-parts': [[year]] } })
+  let s
+
+  beforeAll(async () => {
+    s = await compileAndEval(style)
+  })
+
+  // CSL: the citation's <sort> orders its cites. ⛔ They printed as given: "Zeta 2019; Adams 2018;
+  // Adams 2020"
+  it('orders the cites by its keys', () => {
+    const cites = [book('Zeta', 2019), book('Adams', 2018), book('Adams', 2020)].map((item) => ({ item }))
+    expect(s.citation(cites).text).toBe('Adams 2020; Adams 2018; Zeta 2019')
+    expect(s.citationSort(book('Zeta', 2019), book('Adams', 2018), {})).toBeGreaterThan(0)
+  })
+
+  // Cites its keys do not tell apart keep the order they are given in, each with its own locator
+  it('keeps the order of cites its keys do not tell apart', () => {
+    const cites = [{ item: book('Zeta', 2019), locator: '2' }, { item: book('Adams', 2018) }, { item: book('Zeta', 2019), locator: '1' }]
+    expect(s.citation(cites).text).toBe('Adams 2018; Zeta 2019 2; Zeta 2019 1')
+  })
+})
+
 describe('the style\'s notice', () => {
   it('opens a compiled module with the style\'s title, link, authors and rights, kept by minifiers', () => {
     const { code } = compile(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))

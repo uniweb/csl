@@ -603,6 +603,19 @@ describe('cite collapsing (year)', () => {
     expect(cit.text).toContain('Jones, 2019')
   })
 
+  // APA's citation sorts its cites, by author, then date, before they collapse: Smith's two cites
+  // end up together. As citeproc-js prints it. ⛔ "(Smith, 2020; Adams, 2019; Smith, 2021)"
+  it('sorts the cites before collapsing them', () => {
+    const items = [
+      { id: 'so-1', type: 'book', title: 'Second thoughts', author: [{ family: 'Smith', given: 'Jane' }], issued: { 'date-parts': [[2020]] }, publisher: 'Basic Books' },
+      { id: 'so-2', type: 'book', title: 'Early work', author: [{ family: 'Adams', given: 'Bea' }], issued: { 'date-parts': [[2019]] }, publisher: 'Basic Books' },
+      { id: 'so-3', type: 'book', title: 'Later work', author: [{ family: 'Smith', given: 'Jane' }], issued: { 'date-parts': [[2021]] }, publisher: 'Basic Books' },
+    ]
+    const reg = createRegistry(apaStyle)
+    reg.addItems(items)
+    expect(reg.cite([{ id: 'so-1' }, { id: 'so-2' }, { id: 'so-3' }]).text).toBe('(Adams, 2019; Smith, 2020, 2021)')
+  })
+
   it('single cite does not trigger collapsing', () => {
     const items = [
       { id: 'sc-1', type: 'article-journal', title: 'Solo',

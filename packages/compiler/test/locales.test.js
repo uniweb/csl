@@ -52,6 +52,7 @@ const items = {
 // Exactly as the locale files write them: French « » carry no-break spaces ( ) and its page
 // ranges a non-breaking hyphen (‑); "et al." in Spanish and "u. a." in German, a no-break
 // space. In US English a period goes inside the closing quote; in French, German and Spanish not.
+// APA's citation sorts its cites, by author: Norman before Smith. MLA's and Chicago's do not sort.
 const EXPECTED = {
   'apa': {
     'none': {
@@ -59,28 +60,28 @@ const EXPECTED = {
       book: 'Norman, D., Draper, S., Lewis, C., Rhodes, D., Grudin, J., Zhang, W., Kay, A., & Hutchins, E. (2013). The design of everyday things (2nd ed., Vol. 3). Basic Books.',
       chapter: 'LeCun, Y. (2016). Deep learning fundamentals. In I. Goodfellow & Y. Bengio (Eds.), Deep learning (1st ed., pp. 145\u2013189). MIT Press.',
       webpage: 'Writer, W. (n.d.). How to cite a web page. Example Site. Retrieved February 1, 2024, from https://example.org/cite',
-      cite: '(Smith et al., 2024; Norman et al., 2013)',
+      cite: '(Norman et al., 2013; Smith et al., 2024)',
     },
     'fr-FR': {
       article: 'Smith, J. A., Jones, B. C., & Brown, C. (2024). Neural correlates of consciousness. Nature Neuroscience, 27(3), 45\u201167. https://doi.org/10.1038/nn.2024',
       book: 'Norman, D., Draper, S., Lewis, C., Rhodes, D., Grudin, J., Zhang, W., Kay, A., & Hutchins, E. (2013). The design of everyday things (2ᵉ éd., Vol. 3). Basic Books.',
       chapter: 'LeCun, Y. (2016). Deep learning fundamentals. In I. Goodfellow & Y. Bengio (Éds.), Deep learning (1ʳᵉ éd., p. 145\u2011189). MIT Press.',
       webpage: 'Writer, W. (s.\u00a0d.). How to cite a web page. Example Site. Consulté 1 février 2024, à l\'adresse https://example.org/cite',
-      cite: '(Smith et al., 2024; Norman et al., 2013)',
+      cite: '(Norman et al., 2013; Smith et al., 2024)',
     },
     'de-DE': {
       article: 'Smith, J. A., Jones, B. C., & Brown, C. (2024). Neural correlates of consciousness. Nature Neuroscience, 27(3), 45\u201367. https://doi.org/10.1038/nn.2024',
       book: 'Norman, D., Draper, S., Lewis, C., Rhodes, D., Grudin, J., Zhang, W., Kay, A., & Hutchins, E. (2013). The design of everyday things (2. Aufl., Bd. 3). Basic Books.',
       chapter: 'LeCun, Y. (2016). Deep learning fundamentals. In I. Goodfellow & Y. Bengio (Hrsg.), Deep learning (1. Aufl., S. 145\u2013189). MIT Press.',
       webpage: 'Writer, W. (o.\u00a0J.). How to cite a web page. Example Site. Abgerufen 1. Februar 2024, von https://example.org/cite',
-      cite: '(Smith et al., 2024; Norman et al., 2013)',
+      cite: '(Norman et al., 2013; Smith et al., 2024)',
     },
     'es-ES': {
       article: 'Smith, J. A., Jones, B. C., & Brown, C. (2024). Neural correlates of consciousness. Nature Neuroscience, 27(3), 45-67. https://doi.org/10.1038/nn.2024',
       book: 'Norman, D., Draper, S., Lewis, C., Rhodes, D., Grudin, J., Zhang, W., Kay, A., & Hutchins, E. (2013). The design of everyday things (2.ª ed., Vol. 3). Basic Books.',
       chapter: 'LeCun, Y. (2016). Deep learning fundamentals. En I. Goodfellow & Y. Bengio (Eds.), Deep learning (1.ª ed., pp. 145-189). MIT Press.',
       webpage: 'Writer, W. (s.\u00a0f.). How to cite a web page. Example Site. Recuperado 1 de febrero de 2024, de https://example.org/cite',
-      cite: '(Smith et\u00a0al., 2024; Norman et\u00a0al., 2013)',
+      cite: '(Norman et\u00a0al., 2013; Smith et\u00a0al., 2024)',
     },
   },
   'mla': {

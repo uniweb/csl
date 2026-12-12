@@ -49,11 +49,15 @@ export function compareByKeys(a, b, keys, ctx) {
 
 /**
  * A key's words apart: "|" for each space, which sorts before any letter or digit and which a
- * collation that sets punctuation aside keeps
+ * collation that sets punctuation aside keeps. A CSL-JSON value's markup (<i>, <b>, <sup>, <sub>,
+ * <sc>, a <span>) is not part of its key, as in citeproc-js: a collation that sets punctuation
+ * aside keeps "<", a symbol, which sorts before the letters.
  */
 function words(key) {
-  return key.trim().replace(/\s+/g, '|')
+  return key.replace(MARKUP, '').trim().replace(/\s+/g, '|')
 }
+
+const MARKUP = /<\/?(?:i|b|sup|sub|sc)>|<span(?:\s[^>]*)?>|<\/span>/g
 
 const DATE_PARTS = ['year', 'month', 'day']
 
