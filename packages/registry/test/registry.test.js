@@ -220,6 +220,28 @@ describe('year-suffix disambiguation', () => {
     style = await compileStyle(csl)
   })
 
+  // Cites that render alike take year suffixes, whatever makes them alike, as citeproc-js gives
+  // them. ⛔ Only works of the same author names and year did: two reports of no author, one title
+  // and one year cited as "(Annual Report, 2020)" twice.
+  it('gives suffixes to cites that render alike', () => {
+    const report = (id, publisher) => ({ id, type: 'report', title: 'Annual report', issued: { 'date-parts': [[2020]] }, publisher })
+    const reg = createRegistry(style)
+    reg.addItems([report('ar-1', 'Agency'), report('ar-2', 'Bureau')])
+    expect(reg.cite([{ id: 'ar-1' }]).text).toBe('(Annual Report, 2020a)')
+    expect(reg.cite([{ id: 'ar-2' }]).text).toBe('(Annual Report, 2020b)')
+  })
+
+  // APSA, whose cites add given names (by-cite) to tell apart those that render alike: the
+  // same authors' works can't be, and have suffixes. ⛔ "(Jane Smith and Doe 2015)" twice
+  it('gives suffixes where given names do not tell the cites apart', async () => {
+    const apsa = await compileStyle(readFileSync(join(fixturesDir, 'american-political-science-association.csl'), 'utf-8'))
+    const paper = (id, title) => ({ id, type: 'article-journal', title, 'container-title': 'J', author: [{ family: 'Smith', given: 'Jane' }, { family: 'Doe', given: 'John' }], issued: { 'date-parts': [[2015]] } })
+    const reg = createRegistry(apsa)
+    reg.addItems([paper('sd-1', 'First'), paper('sd-2', 'Second')])
+    expect(reg.cite([{ id: 'sd-1' }]).text).toBe('(Smith and Doe 2015a)')
+    expect(reg.cite([{ id: 'sd-2' }]).text).toBe('(Smith and Doe 2015b)')
+  })
+
   it('assigns year-suffix when two items share author+year', () => {
     // Use fresh copies to avoid cross-test pollution
     const item1 = { ...smith2024, id: 'ys-smith2024a' }
@@ -428,13 +450,23 @@ describe('name disambiguation (add-givenname)', () => {
     const citA = reg.cite([{ id: 'disambig-a' }])
     const citB = reg.cite([{ id: 'disambig-b' }])
 
-    // APA primary-name-with-initials: "(J. Smith, 2024)" vs "(J. Smith, 2024)"
-    // Wait — both are "J." → initials don't help → falls through to year-suffix
-    // Different people, different given names but same initial: year-suffix applied
-    // Actually, authorYearKey differs (different given names), so no year-suffix
-    // The disambiguation should at least add initials
-    expect(citA.text).toContain('J. Smith')
-    expect(citB.text).toContain('J. Smith')
+    // APA primary-name-with-initials: both would be "J. Smith", which tells them no more apart, so
+    // their names stay as they are and the year suffix tells them apart, as citeproc-js cites them.
+    // ⛔ "(J. Smith, 2024)" twice: initials added that did not help, and no year suffix, as the
+    // given names differ.
+    expect(citA.text).toBe('(Smith, 2024a)')
+    expect(citB.text).toBe('(Smith, 2024b)')
+  })
+
+  it('adds no given name to the cites of one author', () => {
+    const lee = (id, title, year) => ({ id, type: 'article-journal', title, author: [{ family: 'Lee', given: 'Amy' }], issued: { 'date-parts': [[year]] }, 'container-title': 'N' })
+    const reg = createRegistry(apaStyle)
+    reg.addItems([lee('lee-1', 'A', 2020), lee('lee-2', 'B', 2020), lee('lee-3', 'C', 2021)])
+    // ⛔ "(A. Lee, 2020a)", "(A. Lee, 2020b)": her initial, added to tell her two 2020 works
+    // apart, which it cannot
+    expect(reg.cite([{ id: 'lee-1' }]).text).toBe('(Lee, 2020a)')
+    expect(reg.cite([{ id: 'lee-2' }]).text).toBe('(Lee, 2020b)')
+    expect(reg.cite([{ id: 'lee-3' }]).text).toBe('(Lee, 2021)')
   })
 
   it('disambiguates with distinct initials', () => {

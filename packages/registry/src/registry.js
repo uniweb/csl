@@ -399,6 +399,7 @@ export function createRegistry(style, options = {}) {
     // Process collision groups
     for (const ids of collisionGroups) {
       if (ids.length <= 1) continue
+      const before = new Map(ids.map((id) => [id, disambigState.get(id)]))
 
       // Step 1: Try add-givenname
       if (addGivenname) {
@@ -416,6 +417,20 @@ export function createRegistry(style, options = {}) {
           if (subIds.length <= 1) continue
           applyAddNamesDisambig(subIds)
         }
+      }
+
+      // A cite keeps the names and given names added to it only when they tell it apart from a cite
+      // it rendered alike: CSL adds them to tell cites apart, and expands only the names that differ
+      // once given ("ambiguous names"). Two works by Amy Lee in 2020 cite as "Lee, 2020a" and "Lee,
+      // 2020b"; in APA, whose names take initials alone, so do John and Jane Smith's ("J. Smith"
+      // tells them no more apart).
+      // ⛔ Every cite of the group kept them: APA cited "(A. Lee, 2020a)", and "(J. Smith, 2024)"
+      // for John and Jane Smith alike.
+      const rendered = new Map(ids.map((id) => [id, renderCiteSingle(id)]))
+      for (const id of ids) {
+        if (ids.some((other) => rendered.get(other) !== rendered.get(id))) continue
+        if (before.get(id)) disambigState.set(id, before.get(id))
+        else disambigState.delete(id)
       }
     }
   }
@@ -529,9 +544,13 @@ export function createRegistry(style, options = {}) {
   // ── Year-suffix disambiguation ──────────────────────────────────────────
 
   /**
-   * Assign year-suffix letters (a, b, c, ...) to items that share the same
-   * author+year combination. Sets `item['year-suffix']` on affected items.
-   * Only active when the style has `disambiguate-add-year-suffix="true"`.
+   * Assign year-suffix letters (a, b, c, ...) to items whose cites render alike, once their names
+   * are disambiguated (CSL): two works by Jane Smith in 2020, but also two of no author with one
+   * title and year, "(“Report,” 2020a)", or John and Jane Smith's in APA, which cites both
+   * "Smith". Sets `item['year-suffix']` on affected items. Only active when the style has
+   * `disambiguate-add-year-suffix="true"`.
+   * ⛔ It gave them to works of the same author names and year: none to cites alike by other
+   * authors, or none, and suffixes to cites the style told apart (by their title, say).
    *
    * The letters follow the bibliography's order (CSL): its sort keys, rendered without the
    * suffixes, decide which work is "a". After "z" come "aa", "ab", ... (CSL).
@@ -550,10 +569,10 @@ export function createRegistry(style, options = {}) {
       items = [...items].sort((a, b) => style.bibliographySort(a, b, ctx))
     }
 
-    // Group items by author-year key, in the bibliography's order
+    // The items whose cites render alike, in the bibliography's order
     const groups = new Map()
     for (const item of items) {
-      const key = authorYearKey(item)
+      const key = style.citation ? renderCiteSingle(String(item.id)) : authorYearKey(item)
       if (!key) continue
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key).push(item)
