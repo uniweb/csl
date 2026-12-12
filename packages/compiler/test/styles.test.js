@@ -188,6 +188,15 @@ describe('IEEE', () => {
     style = await compileAndEval(csl)
   })
 
+  // IEEE sets no page-range-format: its ranges get the locale's page-range-delimiter, an en dash in
+  // English and a non-breaking hyphen in French, as citeproc-js prints them. ⛔ "pp. 45-67", "[1, pp. 42-45]".
+  it('gives page ranges the locale\'s delimiter', async () => {
+    expect(style.bibliography(article).text).toContain('pp. 45\u201367')
+    expect(style.citation([{ item: article, locator: '42-45', label: 'page' }]).text).toBe('[1, pp. 42\u201345]')
+    const french = await compileAndEval(readFileSync(join(fixturesDir, 'ieee.csl'), 'utf-8'), { locale: 'fr-FR' })
+    expect(french.bibliography(article).text).toContain('45\u201167')
+  })
+
   it('compiles IEEE', () => {
     expect(style.meta.title).toContain('IEEE')
     expect(style.meta.class).toBe('in-text')
@@ -220,9 +229,9 @@ describe('IEEE', () => {
       'container-title': 'Proceedings of the Rehabilitation Conference', publisher: 'Academic Press', page: '45-52', 'citation-number': '3',
     }
     const noMonth = style.bibliography({ ...paper, issued: { 'date-parts': [[2021]] } })
-    expect(noMonth.text).toBe('[3] J. Smith, \u201cA paper,\u201d in Proceedings of the Rehabilitation Conference, Academic Press, 2021, pp. 45-52.')
+    expect(noMonth.text).toBe('[3] J. Smith, \u201cA paper,\u201d in Proceedings of the Rehabilitation Conference, Academic Press, 2021, pp. 45\u201352.')
     expect(noMonth.html).toContain('<span class="csl-publisher">Academic Press</span>, <span class="csl-issued">2021</span>, pp.')
-    expect(style.bibliography({ ...paper, issued: { 'date-parts': [[2021, 6]] } }).text).toContain('Academic Press, Jun. 2021, pp. 45-52.')
+    expect(style.bibliography({ ...paper, issued: { 'date-parts': [[2021, 6]] } }).text).toContain('Academic Press, Jun. 2021, pp. 45\u201352.')
   })
 
   it('generates numeric citations', () => {
@@ -323,7 +332,7 @@ describe('HTML structured output', () => {
   // locator type. ⛔ It tested ctx.locator, never set, so APA printed "Page 42".
   it('labels page and paragraph locators as APA does', () => {
     expect(apaStyle.citation([{ item: article, locator: '42', label: 'page' }]).text).toBe('(Smith & Jones, 2024, p. 42)')
-    expect(apaStyle.citation([{ item: article, locator: '42-45', label: 'page' }]).text).toBe('(Smith & Jones, 2024, pp. 42-45)')
+    expect(apaStyle.citation([{ item: article, locator: '42-45', label: 'page' }]).text).toBe('(Smith & Jones, 2024, pp. 42\u201345)')
     expect(apaStyle.citation([{ item: article, locator: '12', label: 'paragraph' }]).text).toBe('(Smith & Jones, 2024, para. 12)')
     expect(apaStyle.citation([{ item: article, locator: '3', label: 'chapter' }]).text).toBe('(Smith & Jones, 2024, Chapter 3)')
   })
@@ -429,7 +438,7 @@ describe('Harvard - Cite Them Right 12th edition', () => {
   it('formats article-journal bibliography', () => {
     const bib = style.bibliography(article)
     expect(bib.text).toBe(
-      'Smith, J. A. and Jones, B. C. (2024) \u201cNeural correlates of consciousness,\u201d Nature Neuroscience, 27(3), pp. 45-67. Available at: https://doi.org/10.1038/nn.2024.'
+      'Smith, J. A. and Jones, B. C. (2024) \u201cNeural correlates of consciousness,\u201d Nature Neuroscience, 27(3), pp. 45\u201367. Available at: https://doi.org/10.1038/nn.2024.'
     )
   })
 
@@ -446,7 +455,7 @@ describe('Harvard - Cite Them Right 12th edition', () => {
     const csl = readFileSync(join(fixturesDir, 'harvard.csl'), 'utf-8')
     const british = await compileAndEval(csl, { locale: 'en-GB' })
     expect(british.bibliography(article).text).toBe(
-      'Smith, J. A. and Jones, B. C. (2024) \u2018Neural correlates of consciousness\u2019, Nature Neuroscience, 27(3), pp. 45-67. Available at: https://doi.org/10.1038/nn.2024.'
+      'Smith, J. A. and Jones, B. C. (2024) \u2018Neural correlates of consciousness\u2019, Nature Neuroscience, 27(3), pp. 45\u201367. Available at: https://doi.org/10.1038/nn.2024.'
     )
   })
 
@@ -543,7 +552,7 @@ describe('Nature', () => {
   it('formats article-journal bibliography', () => {
     const bib = style.bibliography(article)
     expect(bib.text).toBe(
-      '1. Smith, J. A. & Jones, B. C. Neural correlates of consciousness. Nature Neuroscience 27, 45-67 (2024).'
+      '1. Smith, J. A. & Jones, B. C. Neural correlates of consciousness. Nature Neuroscience 27, 45\u201367 (2024).'
     )
   })
 
@@ -586,7 +595,7 @@ describe('Science', () => {
   it('formats article-journal bibliography', () => {
     const bib = style.bibliography(article)
     expect(bib.text).toBe(
-      '1. J. A. Smith, B. C. Jones, Neural correlates of consciousness. Nature Neuroscience 27, 45-67 (2024).'
+      '1. J. A. Smith, B. C. Jones, Neural correlates of consciousness. Nature Neuroscience 27, 45\u201367 (2024).'
     )
   })
 
@@ -830,7 +839,7 @@ describe('ABNT (Associação Brasileira de Normas Técnicas)', () => {
   // ⛔ Two: "Nature Neuroscience,  v. 27,  n. 3".
   it('formats article-journal with one space after each comma', () => {
     const bib = style.bibliography(article)
-    expect(bib.text).toBe('SMITH, John Andrew; JONES, Barbara Carol. Neural correlates of consciousness. Nature Neuroscience, v. 27, n. 3, p. 45-67, 2024.')
+    expect(bib.text).toBe('SMITH, John Andrew; JONES, Barbara Carol. Neural correlates of consciousness. Nature Neuroscience, v. 27, n. 3, p. 45\u201367, 2024.')
     expect(bib.html).toContain('<b>Nature Neuroscience</b></span>, <span class="csl-volume">v. 27</span>, <span class="csl-issue">n. 3</span>')
   })
 

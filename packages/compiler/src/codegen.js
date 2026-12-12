@@ -574,6 +574,28 @@ function generateElement(node, ctx, indent) {
   }
 }
 
+// ── Ranges ───────────────────────────────────────────────────────────────────
+
+// The variables whose ranges of numbers get the locale's page-range-delimiter, as citeproc-js and
+// the CSL test suite have it ("pp. 45–67", "vol. 1–3", "no. 3–4"). Not "number", which holds
+// report and standard numbers ("ISO 9001-2015").
+const RANGE_VARIABLES = new Set(['page', 'locator', 'volume', 'issue', 'edition'])
+
+/**
+ * The code for a value's ranges (core's pageRange): page-range-format shortens those of a page,
+ * and of a locator that counts pages (CSL)
+ */
+function ranges(value, variable, ctx) {
+  ctx.reach.pageRanges = true
+  const format = ctx.pageRangeFormat ? JSON.stringify(ctx.pageRangeFormat) : 'undefined'
+  const forThis = variable === 'page'
+    ? format
+    : variable === 'locator' && ctx.pageRangeFormat
+      ? `((item._locatorLabel || 'page') === 'page' ? ${format} : undefined)`
+      : 'undefined'
+  return `pageRange(${value}, ${forThis}, ctx._L.prd)`
+}
+
 // ── Text ─────────────────────────────────────────────────────────────────────
 
 function generateTextElement(node, ctx, indent) {
@@ -588,11 +610,10 @@ function generateTextElement(node, ctx, indent) {
       read = renderRead('page', ctx, indent)
       const pageAcc = read.expr
       valueExpr = `(${pageAcc} != null && ${pageAcc} !== '' ? stripNocaseSpans(String(${pageAcc})).split(/[-\u2013,\\s]/)[0] : '')`
-    } else if (node.variable === 'page' && ctx.pageRangeFormat) {
+    } else if (RANGE_VARIABLES.has(node.variable)) {
       read = renderRead(node.variable, ctx, indent)
       const accessor = read.expr
-      ctx.reach.pageRanges = true
-      valueExpr = `(${accessor} != null && ${accessor} !== '' ? pageRange(stripNocaseSpans(String(${accessor})), ${JSON.stringify(ctx.pageRangeFormat)}, ctx._L.prd) : '')`
+      valueExpr = `(${accessor} != null && ${accessor} !== '' ? ${ranges(`stripNocaseSpans(String(${accessor}))`, node.variable, ctx)} : '')`
     } else {
       read = renderRead(node.variable, ctx, indent)
       const accessor = read.expr
@@ -641,7 +662,10 @@ function generateNumberElement(node, ctx, indent) {
   const v = ctx.freshVar()
   const read = renderRead(node.variable, ctx, indent)
   const accessor = read.expr
-  let code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = ${accessor} != null ? String(${accessor}) : ''`
+  const value = RANGE_VARIABLES.has(node.variable)
+    ? `${accessor} != null && ${accessor} !== '' ? ${ranges(`String(${accessor})`, node.variable, ctx)} : ''`
+    : `${accessor} != null ? String(${accessor}) : ''`
+  let code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = ${value}`
 
   let expr = v
   if (node.form === 'ordinal' || node.form === 'long-ordinal') {

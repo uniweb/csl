@@ -362,6 +362,34 @@ describe('demote-non-dropping-particle', () => {
   })
 })
 
+describe('ranges', () => {
+  const style = (layout, attributes = '') => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${attributes}>
+  <info><title>Range Test</title><id>ranges</id></info>
+  <citation><layout><text variable="locator"/></layout></citation>
+  <bibliography><layout delimiter="; ">${layout}</layout></bibliography>
+</style>`
+  const item = { type: 'report', page: '42-45, 50-52', volume: '1-3', issue: '3-4', edition: '2-3', number: 'ISO 9001-2015' }
+
+  // CSL test suite (number_PageRange, magic_NumberRangeEnglish, fullstyles_ABdNT, ...): a range of
+  // numbers in a page, volume, issue or edition gets the locale's page-range-delimiter, in a
+  // <text> and a <number> alike. Not a "number", which holds identifiers.
+  // ⛔ With no page-range-format, every hyphen stayed: "42-45, 50-52; 1-3; 3-4; 2-3".
+  it('gives a range of numbers the en dash, with no page-range-format', async () => {
+    const s = await compileAndEval(style('<text variable="page"/><number variable="volume"/><text variable="issue"/><number variable="edition"/><text variable="number"/>'))
+    expect(s.bibliography(item).text).toBe('42\u201345, 50\u201352; 1\u20133; 3\u20134; 2\u20133; ISO 9001-2015')
+  })
+
+  // page-range-format shortens every range of a page, and of a locator that counts pages (CSL).
+  // ⛔ Only the first range of a page: "42\u20135, 50-52"; a locator kept its hyphen: "321-328".
+  it('shortens the ranges of a page and of a page locator by the page-range-format', async () => {
+    const s = await compileAndEval(style('<text variable="page"/><text variable="volume"/>', ' page-range-format="minimal"'))
+    expect(s.bibliography(item).text).toBe('42\u20135, 50\u20132; 1\u20133')
+    expect(s.citation([{ item, locator: '321-328' }]).text).toBe('321\u20138')
+    expect(s.citation([{ item, locator: '321-328', label: 'chapter' }]).text).toBe('321\u2013328')
+  })
+})
+
 describe('bibliography sort', () => {
   const style = (keys) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">

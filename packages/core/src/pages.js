@@ -1,8 +1,17 @@
 /**
  * Page range formatting.
  *
- * Supports expanded, chicago, minimal, and minimal-two algorithms
- * per the CSL page-range-format attribute.
+ * Each range of numbers in a value gets the locale's "page-range-delimiter" term (an en dash
+ * unless the locale says otherwise), whether or not the style sets a page-range-format, as
+ * citeproc-js and the CSL test suite have it: "42-45" -> "42–45", "1-3" -> "1‑3" in French. With a
+ * page-range-format, its algorithm shortens the second number of a range of plain numbers
+ * ("321-328" -> "321–28" minimal-two).
+ *
+ * A number may have a prefix ("S12", "8n11564") and lowercase letters after it ("12a"), or be a
+ * roman numeral ("i-ix" -> "i–ix"). Two numbers are a range when their prefixes are the same
+ * ("S12-S15", not "N110-5"): two numbers that are not keep their hyphen, without spaces around it
+ * ("N110 - 5" -> "N110-5"). A hyphen between anything else stays ("Michaelson-Morely"), as does
+ * one in a run of them ("978-3-16"), and an escaped one ("3\-B") prints without its backslash.
  *
  * @param {string} pages - Raw page string (e.g., "321-328")
  * @param {string} [format] - 'chicago'|'expanded'|'minimal'|'minimal-two'
@@ -11,35 +20,31 @@
  */
 export function pageRange(pages, format, delimiter = '\u2013') {
   if (!pages) return ''
+  return String(pages)
+    .replace(RANGE, (m, before, p1 = '', n1, r1, dash, p2 = '', n2, r2) => {
+      const first = r1 || p1 + n1
+      const last = r2 || p2 + n2
+      const range = r1 ? !!r2 : !r2 && p1 === p2
+      return before + (range ? formatRange(first, last, format, delimiter) : first + dash + last)
+    })
+    .replace(/\\-/g, '-')
+}
 
-  // Normalize hyphens to the range delimiter (an en-dash unless the locale says otherwise)
-  const normalized = pages.replace(/\s*[-\u2013]\s*/, () => delimiter)
+// A number of a range: digits after a prefix of letters, with digits before them and zeros after
+// ("8n", "000c"), and before lowercase letters ("12a"); or a roman numeral
+const NUMBER = '(?:(\\d*[A-Za-z]+0*)?(\\d+[a-z]*)|([ivxlcdm]+|[IVXLCDM]+))'
 
-  if (!format || format === 'expanded') {
-    // Expanded: show full numbers (321–328)
-    return normalized
+// Two numbers with a hyphen or an en dash between them, spaces around it allowed, neither of them
+// next to another hyphen, a backslash or a letter
+const RANGE = new RegExp(`(^|[^\\w\\\\-])${NUMBER}\\s*([-\u2013])\\s*${NUMBER}(?![\\w-])`, 'g')
+
+function formatRange(first, last, format, delimiter) {
+  if (format && /^\d+$/.test(first) && /^\d+$/.test(last)) {
+    if (format === 'minimal') return first + delimiter + minimalEnd(first, last, 1)
+    if (format === 'minimal-two') return first + delimiter + minimalEnd(first, last, 2)
+    if (format === 'chicago') return first + delimiter + chicagoEnd(first, last)
   }
-
-  // Try to parse as numeric range
-  const match = pages.match(/^(\d+)\s*[-\u2013]\s*(\d+)$/)
-  if (!match) return normalized // Non-numeric range, pass through
-
-  const first = match[1]
-  const last = match[2]
-
-  if (format === 'minimal') {
-    return first + delimiter + minimalEnd(first, last, 1)
-  }
-
-  if (format === 'minimal-two') {
-    return first + delimiter + minimalEnd(first, last, 2)
-  }
-
-  if (format === 'chicago') {
-    return first + delimiter + chicagoEnd(first, last)
-  }
-
-  return normalized
+  return first + delimiter + last
 }
 
 /**

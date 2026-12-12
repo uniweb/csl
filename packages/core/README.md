@@ -112,14 +112,17 @@ For ordinals in another language, with the gender of the noun they count, see `f
 
 #### `pageRange(pages, format?, delimiter?)`
 
-Format page ranges per CSL `page-range-format` rules. `delimiter` is the locale's `page-range-delimiter` term (an en-dash by default; French uses a non-breaking hyphen).
+Format the ranges in a page value. Each range of numbers gets `delimiter`, the locale's `page-range-delimiter` term (an en dash by default; French uses a non-breaking hyphen), whether or not there is a `format`, as citeproc-js does. A `format`, the style's `page-range-format`, shortens the second number of a range of plain numbers. Two numbers are a range when they have the same prefix, if any ("S12-S15"); a roman numeral counts as a number. A hyphen anywhere else stays, and an escaped one (`\-`) prints as a hyphen.
 
 ```javascript
 import { pageRange } from '@citestyle/core'
 
-pageRange('321-328', 'chicago')  // "321–28"   (en-dash, Chicago-style abbreviation)
-pageRange('321-328', 'minimal')  // "321–8"    (en-dash, minimal abbreviation)
-pageRange('321-328', 'expanded') // "321–328"  (en-dash, no abbreviation)
+pageRange('321-328')             // "321–328"  (en dash, no format)
+pageRange('321-328', 'chicago')  // "321–28"   (Chicago-style abbreviation)
+pageRange('321-328', 'minimal')  // "321–8"    (minimal abbreviation)
+pageRange('42-45, 50-52', 'minimal') // "42–5, 50–2"
+pageRange('1-3', undefined, '\u2011') // "1‑3"  (French)
+pageRange('N110 - 5')            // "N110-5"   (not a range: the prefixes differ)
 ```
 
 ### Locales

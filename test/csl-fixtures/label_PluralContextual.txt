@@ -4,7 +4,7 @@ bibliography
 
 >>===== RESULT =====>>
 p. 42
-pp. 42-50
+pp. 42–50
 <<===== RESULT =====<<
 
 >>===== CSL =====>>

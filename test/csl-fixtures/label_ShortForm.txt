@@ -5,7 +5,7 @@ bibliography
 
 >>===== RESULT =====>>
 <div class="csl-bib-body">
-  <div class="csl-entry">pp. 45-67</div>
+  <div class="csl-entry">pp. 45–67</div>
 </div>
 <<===== RESULT =====<<
 

@@ -3,7 +3,7 @@ bibliography
 <<===== MODE =====<<
 
 >>===== RESULT =====>>
-Smith, Title, Nature, 27, 45-67
+Smith, Title, Nature, 27, 45–67
 <<===== RESULT =====<<
 
 >>===== CSL =====>>
