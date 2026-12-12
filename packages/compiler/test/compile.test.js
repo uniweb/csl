@@ -408,6 +408,59 @@ describe('group suppression', () => {
   })
 })
 
+// CSL: form="short" prints a variable's short form, title-short for title, and the long form when the
+// item has none. citeproc-js reads Zotero's older names for the two, shortTitle and
+// journalAbbreviation, as them. ⛔ The long form printed every time.
+describe('short forms', () => {
+  const style = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Short Form Test</title><id>short</id></info>
+  <citation>
+    <layout>
+      <names variable="author">
+        <substitute><text variable="title" form="short"/></substitute>
+      </names>
+      <text variable="title" prefix=", "/>
+    </layout>
+  </citation>
+  <bibliography>
+    <layout>
+      <group delimiter="/">
+        <text variable="title" form="short"/>
+        <text variable="container-title" form="short"/>
+        <text variable="container-title-short"/>
+        <choose><if variable="title-short"><text value="title-short"/></if></choose>
+      </group>
+    </layout>
+  </bibliography>
+</style>`
+  const article = { type: 'article-journal', title: 'Why we cite: A study', 'container-title': 'Journal of Documentation' }
+  let s
+
+  beforeAll(async () => {
+    s = await compileAndEval(style)
+  })
+
+  // ⛔ "Why we cite: A study/Journal of Documentation/J. Doc./title-short"
+  it('prints the short form when the item has it, and the long form when not', () => {
+    expect(s.bibliography({ ...article, 'title-short': 'Why we cite', 'container-title-short': 'J. Doc.' }).text).toBe('Why we cite/J. Doc./J. Doc./title-short')
+    expect(s.bibliography(article).text).toBe('Why we cite: A study/Journal of Documentation')
+    expect(s.bibliography({ type: 'article-journal', 'container-title-short': 'J. Doc.' }).text).toBe('J. Doc./J. Doc.')
+  })
+
+  // ⛔ "Why we cite: A study/Journal of Documentation"
+  it('reads shortTitle and journalAbbreviation as the short forms', () => {
+    expect(s.bibliography({ ...article, shortTitle: 'Why we cite', journalAbbreviation: 'J. Doc.' }).text).toBe('Why we cite/J. Doc./J. Doc./title-short')
+    expect(s.bibliography({ ...article, 'title-short': 'Why we cite', shortTitle: 'Why' }).text).toMatch(/^Why we cite\//)
+  })
+
+  // The short title standing in for the author is the title, which is not printed again
+  // ⛔ "Why we cite: A study"
+  it('suppresses the title after its short form stands in for the author', () => {
+    expect(s.citation([{ item: { ...article, 'title-short': 'Why we cite' } }]).text).toBe('Why we cite')
+  })
+})
+
 describe('ranges', () => {
   const style = (layout, attributes = '') => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${attributes}>

@@ -227,17 +227,19 @@ const SORT_NAMES = `
  *   ctx._sup   each suppressed variable → the <names> that substituted it, which still sees it
  *   ctx._rec   what the substitution being tried has rendered
  *
- * With no ctx._sup (a sort key), nothing is suppressed.
+ * With no ctx._sup (a sort key), nothing is suppressed. `value`, when the generated code reads the
+ * variable itself, is read in place of the item's field: a short form, title-short for title, or a
+ * field with an alias (renderRead). The variable is suppressed and recorded by its name.
  */
-const SUBSTITUTION = `function _val(item, ctx, name) {
+const SUBSTITUTION = `function _val(item, ctx, name, value) {
   const s = ctx._sup
-  return s && s.has(name) && s.get(name) !== ctx._in ? undefined : item[name]
+  return s && s.has(name) && s.get(name) !== ctx._in ? undefined : value || item[name]
 }
 
-function _get(item, ctx, name) {
+function _get(item, ctx, name, value) {
   const r = ctx._rec
   if (r && r.has(name)) return undefined
-  const v = _val(item, ctx, name)
+  const v = _val(item, ctx, name, value)
   if (r && v != null && v !== '' && !(Array.isArray(v) && v.length === 0)) r.add(name)
   return v
 }
@@ -290,12 +292,19 @@ function _term(ctx, v) {
 
 /**
  * A variable read where the generated code renders it: the item's own value, or, for a variable a
- * <substitute> can render, `_get`, hoisted into a statement so it reads (and records) once.
+ * <substitute> can render, `_get`, hoisted into a statement so it reads (and records) once. With
+ * `short`, the variable's short form, read in its place when the item has it (SHORT_FORMS).
  */
-function renderRead(variable, ctx, indent) {
-  if (!ctx.subst.has(variable)) return { code: '', expr: variableAccessor(variable) }
+function renderRead(variable, ctx, indent, short) {
+  const shortRead = short && variableAccessor(short)
+  if (!ctx.subst.has(variable)) {
+    return { code: '', expr: shortRead ? `(${shortRead} || ${variableAccessor(variable)})` : variableAccessor(variable) }
+  }
+  // _get reads the item's field, unless given what to read in its place: the short form, or the
+  // field with its alias (ALIASES)
+  const value = shortRead || (ALIASES[variable] ? variableAccessor(variable) : '')
   const r = ctx.freshVar('_r')
-  return { code: `${indent}const ${r} = _get(item, ctx, ${JSON.stringify(variable)})`, expr: r }
+  return { code: `${indent}const ${r} = _get(item, ctx, ${JSON.stringify(variable)}${value ? ', ' + value : ''})`, expr: r }
 }
 
 /** A variable read that only tests it: suppressed like a render, nothing recorded. */
@@ -547,7 +556,7 @@ function generateSortFunction(sort, ctx) {
       return `  [(item, c) => stripFormatting(${safeName}(item, ${kc})), ${dir}]`
     }
     if (key.variable) {
-      const acc = `item[${JSON.stringify(key.variable)}]`
+      const acc = variableAccessor(key.variable)
       if (dateVars.has(key.variable)) return `  [(item) => dateSortKey(${acc}), ${dir}]`
       // A name variable's names in their long form (CSL)
       if (NAME_VARIABLES.has(key.variable)) {
@@ -619,6 +628,14 @@ function generateElement(node, ctx, indent) {
 const RANGE_VARIABLES = new Set(['page', 'locator', 'volume', 'issue', 'edition'])
 
 /**
+ * The variables form="short" prints the short form of: `<variable>-short` in the item, as
+ * title-short and container-title-short, and the long form when the item has no short one (CSL
+ * 1.0.2). The list is citeproc-js's, which reads the same fields.
+ */
+const SHORT_FORMS = new Set(['title', 'container-title', 'collection-title', 'event', 'event-place',
+  'publisher', 'publisher-place', 'authority', 'genre', 'medium', 'jurisdiction', 'archive', 'archive-place'])
+
+/**
  * The code for a value's ranges (core's pageRange): page-range-format shortens those of a page,
  * and of a locator that counts pages (CSL)
  */
@@ -652,7 +669,8 @@ function generateTextElement(node, ctx, indent) {
       const accessor = read.expr
       valueExpr = `(${accessor} != null && ${accessor} !== '' ? ${ranges(`stripNocaseSpans(String(${accessor}))`, node.variable, ctx)} : '')`
     } else {
-      read = renderRead(node.variable, ctx, indent)
+      const short = node.form === 'short' && SHORT_FORMS.has(node.variable) ? node.variable + '-short' : undefined
+      read = renderRead(node.variable, ctx, indent, short)
       const accessor = read.expr
       valueExpr = `(${accessor} != null && ${accessor} !== '' ? String(${accessor}) : '')`
     }
@@ -1142,11 +1160,16 @@ function wrapSemantic(expr, className) {
  * Handles hyphenated names like "container-title" → item['container-title']
  */
 function variableAccessor(variable) {
-  if (/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(variable)) {
-    return `item.${variable}`
-  }
-  return `item[${JSON.stringify(variable)}]`
+  const read = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(variable) ? `item.${variable}` : `item[${JSON.stringify(variable)}]`
+  return ALIASES[variable] ? `(${read} || item.${ALIASES[variable]})` : read
 }
+
+/**
+ * The names Zotero's older CSL-JSON gives the two short forms, which citeproc-js reads as them when
+ * the item has no field by the CSL name: shortTitle for title-short, journalAbbreviation for
+ * container-title-short. Every read of the variable reads its alias too (variableAccessor).
+ */
+const ALIASES = { 'title-short': 'shortTitle', 'container-title-short': 'journalAbbreviation' }
 
 /**
  * Map variable name to its corresponding term name for labels.

@@ -1272,3 +1272,32 @@ describe('groups', () => {
     expect(dgps.citation([{ item: undated }]).text).toBe('(Doe, n. d.)')
   })
 })
+
+// ── Short forms ──────────────────────────────────────────────────────────────
+
+// A style's form="short" prints the item's short form, the long form when it has none (CSL).
+describe('short forms', () => {
+  const styles = {}
+
+  beforeAll(async () => {
+    for (const name of ['apa', 'ieee', 'vancouver', 'nature']) {
+      styles[name] = await compileAndEval(readFileSync(join(fixturesDir, `${name}.csl`), 'utf-8'))
+    }
+  })
+
+  // ⛔ "(Anonymous Book of Things: A Subtitle, 2020)"
+  it('cites a work with no author by its short title in APA', () => {
+    const anonymous = { type: 'book', title: 'Anonymous book of things: A subtitle', 'title-short': 'Anonymous book of things', issued: { 'date-parts': [[2020]] }, publisher: 'Basic Books' }
+    expect(styles.apa.citation([{ item: anonymous }]).text).toBe('(Anonymous Book of Things, 2020)')
+    expect(styles.apa.bibliography(anonymous).text).toBe('Anonymous book of things: A subtitle. (2020). Basic Books.')
+  })
+
+  // ⛔ "Nature Neuroscience", in each
+  it('abbreviates the journal in IEEE, Vancouver and Nature, and not in APA', () => {
+    const abbreviated = { ...article, 'container-title-short': 'Nat. Neurosci.' }
+    expect(styles.ieee.bibliography(abbreviated).text).toBe('[1] J. A. Smith and B. C. Jones, \u201cNeural correlates of consciousness,\u201d Nat. Neurosci., vol. 27, no. 3, pp. 45\u201367, 2024, doi: 10.1038/nn.2024.')
+    expect(styles.vancouver.bibliography(abbreviated).text).toBe('[1] Smith JA, Jones BC. Neural correlates of consciousness. Nat Neurosci 2024;27:45\u201367. https://doi.org/10.1038/nn.2024.')
+    expect(styles.nature.bibliography(abbreviated).text).toBe('1. Smith, J. A. & Jones, B. C. Neural correlates of consciousness. Nat. Neurosci. 27, 45\u201367 (2024).')
+    expect(styles.apa.bibliography(abbreviated).text).toContain('Nature Neuroscience, 27(3)')
+  })
+})

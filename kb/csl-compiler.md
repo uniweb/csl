@@ -408,6 +408,7 @@ These constructs compile to efficient JS and cover the vast majority of real-wor
 | Construct | CSL element(s) | Compiler approach |
 |---|---|---|
 | **Text output** | `cs:text` (variable, macro, term, value) | Direct property access / function call / string constant |
+| **Short forms** | `form="short"` on a text variable | The item's `<variable>-short` (`title-short`, `container-title-short`, or Zotero's older `shortTitle` and `journalAbbreviation`), else the long form |
 | **Conditional rendering** | `cs:choose`, `cs:if`, `cs:else-if`, `cs:else` | `if`/`else if`/`else` chains |
 | **Conditionals: type** | `type="article-journal"` | `item.type === '...'` |
 | **Conditionals: variable** | `variable="DOI"` | `item.DOI != null && item.DOI !== ''` |
