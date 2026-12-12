@@ -310,6 +310,25 @@ describe('year-suffix disambiguation', () => {
   })
 })
 
+describe('year suffix after the year', () => {
+  // Springer Basic adds year suffixes and renders no year-suffix variable: CSL puts the suffix after
+  // the first year a date renders, in the cite and in the entry. As citeproc-js prints them.
+  // ⛔ No suffix: "(Smith 2020)" twice, and "Smith J (2020) Second thoughts" and "Smith J (2020)
+  // After the fact"
+  it('prints the suffix after the year, in the cite and the entry', async () => {
+    const style = await compileStyle(readFileSync(join(fixturesDir, 'springer-basic-author-date.csl'), 'utf-8'))
+    const book = (id, title) => ({ id, type: 'book', title, author: [{ family: 'Smith', given: 'Jane' }], issued: { 'date-parts': [[2020]] }, publisher: 'Basic Books', 'publisher-place': 'New York' })
+    const reg = createRegistry(style)
+    reg.addItems([book('ya-1', 'Second thoughts'), book('ya-2', 'After the fact')])
+    expect(reg.cite([{ id: 'ya-1' }]).text).toBe('(Smith 2020a)')
+    expect(reg.cite([{ id: 'ya-2' }]).text).toBe('(Smith 2020b)')
+    expect(reg.getBibliography().map((e) => e.text)).toEqual([
+      'Smith J (2020a) Second thoughts. Basic Books, New York',
+      'Smith J (2020b) After the fact. Basic Books, New York',
+    ])
+  })
+})
+
 describe('cite collapsing (citation-number)', () => {
   let style
 

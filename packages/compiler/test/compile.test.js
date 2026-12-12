@@ -532,6 +532,28 @@ describe('bibliography sort', () => {
   })
 })
 
+describe('year suffix after the year', () => {
+  const style = (citeExtra = '') => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Year Suffix Test</title><id>ysuffix</id></info>
+  <citation disambiguate-add-year-suffix="true"><layout><group delimiter=" "><names variable="author"><name form="short"/></names><date variable="issued"><date-part name="year"/></date><date variable="issued" prefix="[" suffix="]"><date-part name="year"/></date>${citeExtra}</group></layout></citation>
+  <bibliography><layout><group delimiter=" "><names variable="author"><name form="short"/></names><date variable="issued" prefix="(" suffix=")"><date-part name="year"/></date><text variable="title"/></group></layout></bibliography>
+</style>`
+  const item = { type: 'book', title: 'Title', author: [{ family: 'Smith', given: 'Jo' }], issued: { 'date-parts': [[2020]] }, 'year-suffix': 'a' }
+
+  // CSL 1.0.2: with no year-suffix rendered, the suffix follows the first year a date renders, in
+  // the cite and in the entry; rendered in the citation only, it is not printed in the bibliography.
+  // ⛔ No suffix: "Smith 2020 [2020]", "Smith (2020) Title"
+  it('follows the first year a date renders, when the style renders no year-suffix', async () => {
+    const s = await compileAndEval(style())
+    expect(s.citation([{ item }]).text).toBe('Smith 2020a [2020]')
+    expect(s.bibliography(item).text).toBe('Smith (2020a) Title')
+    const own = await compileAndEval(style('<text variable="year-suffix"/>'))
+    expect(own.citation([{ item }]).text).toBe('Smith 2020 [2020] a')
+    expect(own.bibliography(item).text).toBe('Smith (2020) Title')
+  })
+})
+
 describe('citation sort', () => {
   const style = `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">

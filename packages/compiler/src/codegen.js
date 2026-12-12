@@ -150,7 +150,31 @@ function createCodegenContext(ast, locale) {
     // variable's names): the code they run then has a sort key's form, which ctx._sort asks for (see
     // generateSortFunction)
     sorting: [ast.bibliography, ast.citation].some((s) => s?.sort?.keys.some((k) => k.macro || NAME_VARIABLES.has(k.variable))),
+    // Whether a year suffix follows the first year a date renders, in each cite and each entry: the
+    // style adds year suffixes and renders neither year-suffix nor citation-label (CSL 1.0.2,
+    // disambiguate-add-year-suffix). One rendered in the citation only is not printed in the
+    // bibliography, nor the other way round.
+    yearSuffixAfterYear: !!ast.citation?.disambiguateAddYearSuffix &&
+      !reaches(ast, (n) => n.type === 'text' && (n.variable === 'year-suffix' || n.variable === 'citation-label')),
   }
+}
+
+/**
+ * Whether the citation or the bibliography can render a node that passes `test`, through the
+ * macros they call
+ */
+function reaches(ast, test) {
+  const seen = new Set()
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return false
+    if (test(node)) return true
+    if (node.type === 'text' && node.macro && !seen.has(node.macro)) {
+      seen.add(node.macro)
+      if (walk(ast.macros[node.macro])) return true
+    }
+    return [...(node.children || []), ...(node.conditions || []), node.else, node.substitute].some(walk)
+  }
+  return [ast.citation?.layout, ast.bibliography?.layout].some(walk)
 }
 
 // CSL's name variables
@@ -441,7 +465,7 @@ function generateBibliography(bibNode, ctx) {
   // conference paper with no month, printed "Academic Press,  2021" (citeproc-js: "Academic Press,
   // 2021").
   return `export function bibliography(item, ctx = {}) {
-  ctx = { ...ctx, _secOpts: BIB_NAME_OPTS, _L: _locale(ctx)${ctx.hasSubst ? ', _sup: new Map()' : ''} }
+  ctx = { ...ctx, _secOpts: BIB_NAME_OPTS, _L: _locale(ctx)${ctx.hasSubst ? ', _sup: new Map()' : ''}${ctx.yearSuffixAfterYear ? ", _ys: { s: item['year-suffix'] }" : ''} }
 ${body.code}
 ${joinCode}${layout.prefix ? ` + ${JSON.stringify(layout.prefix)}` : ''}${layout.suffix ? ` + ${JSON.stringify(layout.suffix)}` : ''}
   const _norm = _normalizePunctuation(_raw, ctx._L)
@@ -526,8 +550,8 @@ function generateCitation(citNode, ctx) {
   const _outerCtx = { ...ctx, _secOpts: CIT_NAME_OPTS, _L: _locale(ctx) }${sortCode ? `
   if (cites.length > 1) cites = [...cites].sort((a, b) => citationSort(a.item || a, b.item || b, ctx))` : ''}
   const rendered = cites.map(cite => {
-    ${ctx.hasSubst
-    ? `let ctx = { ..._outerCtx, _sup: new Map() }
+    ${ctx.hasSubst || ctx.yearSuffixAfterYear
+    ? `let ctx = { ..._outerCtx${ctx.hasSubst ? ', _sup: new Map()' : ''}${ctx.yearSuffixAfterYear ? ", _ys: { s: (cite.item || cite)['year-suffix'] }" : ''} }
     if (cite._disambig) ctx._disambig = cite._disambig`
     : 'let ctx = cite._disambig ? { ..._outerCtx, _disambig: cite._disambig } : _outerCtx'}
     let item = cite.item || cite
@@ -1076,12 +1100,15 @@ function generateDateElement(node, ctx, indent) {
   const index = ctx.dates.push(dateSpec(node)) - 1
   noteDateReach(node, ctx)
 
-  let value = `formatDate(${accessor}, _date(ctx._L, ${index}))`
+  // The first year a date renders in a cite or an entry takes the year suffix, when the style renders
+  // none (see yearSuffixAfterYear)
+  const parts = node.form
+    ? (node.datePartsAttr ? node.datePartsAttr.split('-') : ['year', 'month', 'day'])
+    : (node.dateParts || []).map((dp) => dp.name)
+  const ys = ctx.yearSuffixAfterYear && parts.includes('year') ? ', ctx._ys' : ''
+  let value = `formatDate(${accessor}, _date(ctx._L, ${index})${ys})`
   if (ctx.sorting) {
     // In a sort key, the date's key, of the parts it renders (CSL)
-    const parts = node.form
-      ? (node.datePartsAttr ? node.datePartsAttr.split('-') : ['year', 'month', 'day'])
-      : (node.dateParts || []).map((dp) => dp.name)
     const all = ['year', 'month', 'day'].every((p) => parts.includes(p))
     value = `(ctx._sort ? dateSortKey(${accessor}${all ? '' : ', ' + JSON.stringify(parts)}) : ${value})`
   }

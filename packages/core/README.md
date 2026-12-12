@@ -55,9 +55,9 @@ formatNames(
 
 ### Date formatting
 
-#### `formatDate(date, config?)`
+#### `formatDate(date, config?, yearSuffix?)`
 
-Format CSL date objects with configurable parts, localized month terms, ranges, and seasons.
+Format CSL date objects with configurable parts, localized month terms, ranges, and seasons. A compiled style whose CSL renders no `year-suffix` passes the cite's or entry's year suffix as `{ s }`: it follows the first year that renders ("2024a"), as CSL says.
 
 ```javascript
 import { formatDate } from '@citestyle/core'

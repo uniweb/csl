@@ -17,9 +17,12 @@ import { getTerm, dayOrdinal } from './locale.js'
  *   ordinals are its terms. Without one (a style compiled before format-time locales), a short
  *   month is the long name's first three letters and a day ordinal is English, as such styles
  *   rendered them.
+ * @param {{ s?: string }} [yearSuffix] - A cite's or an entry's year suffix, when the style renders
+ *   none: it follows the year, after a range's last year ("2020a", "2019–2020a"), and `s` is
+ *   then emptied, so a later date in the cite has none (CSL)
  * @returns {string} Formatted date string
  */
-export function formatDate(date, config = {}) {
+export function formatDate(date, config = {}, yearSuffix) {
   if (!date) return ''
 
   // Handle literal dates
@@ -65,6 +68,10 @@ export function formatDate(date, config = {}) {
       }
     }
 
+    if (yearSuffix?.s && partCfg.name === 'year') {
+      out += yearSuffix.s
+      yearSuffix.s = ''
+    }
     if (partCfg.prefix) out = partCfg.prefix + out
     if (partCfg.suffix) out = out + partCfg.suffix
     result.push(out)

@@ -58,6 +58,15 @@ describe('formatDate', () => {
     })).toBe('2020\u20132024')
   })
 
+  // A cite's year suffix, when its style renders none, follows the first year that renders, after a
+  // range's last one; a later date has none (CSL). ⛔ No suffix: "2020\u20132024"
+  it('puts a year suffix after the first year it renders', () => {
+    const ys = { s: 'a' }
+    expect(formatDate({ 'date-parts': [[2020], [2024]] }, { dateParts: [{ name: 'year' }] }, ys)).toBe('2020\u20132024a')
+    expect(formatDate({ 'date-parts': [[2024]] }, { dateParts: [{ name: 'year' }] }, ys)).toBe('2024')
+    expect(formatDate({ 'date-parts': [[2024, 3]] }, { dateParts: [{ name: 'month', suffix: ' ' }, { name: 'year' }] }, { s: 'b' })).toBe('March 2024b')
+  })
+
   it('handles short year form', () => {
     const date = { 'date-parts': [[2024]] }
     expect(formatDate(date, {

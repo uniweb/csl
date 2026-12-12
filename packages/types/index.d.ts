@@ -505,8 +505,11 @@ export interface NameFormatConfig {
   _disambig?: DisambiguationContext
 }
 
-/** Format a date according to CSL date configuration */
-export declare function formatDate(date: CslDate, config?: DateFormatConfig): string
+/**
+ * Format a date according to CSL date configuration. `yearSuffix.s`, a cite's year suffix when its
+ * style renders none, follows the first year that renders, and is then emptied.
+ */
+export declare function formatDate(date: CslDate, config?: DateFormatConfig, yearSuffix?: { s?: string }): string
 
 /** Date formatting configuration */
 export interface DateFormatConfig {
