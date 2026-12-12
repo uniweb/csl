@@ -57,7 +57,7 @@ formatNames(
 
 #### `formatDate(date, config?, yearSuffix?)`
 
-Format CSL date objects with configurable parts, localized month terms, ranges, and seasons. A compiled style whose CSL renders no `year-suffix` passes the cite's or entry's year suffix as `{ s }`: it follows the first year that renders ("2024a"), as CSL says.
+Format CSL date objects with configurable parts, localized month terms, ranges, and seasons. A compiled style whose CSL renders no `year-suffix` passes the cite's or entry's year suffix as `{ s }`: it follows the first year that renders ("2024a"), as CSL says. With `{ only: true }`, a cite the registry collapses to its year suffix ("2024a, b"), the first date that renders a year renders the suffix alone.
 
 ```javascript
 import { formatDate } from '@citestyle/core'

@@ -67,6 +67,17 @@ describe('formatDate', () => {
     expect(formatDate({ 'date-parts': [[2024, 3]] }, { dateParts: [{ name: 'month', suffix: ' ' }, { name: 'year' }] }, { s: 'b' })).toBe('March 2024b')
   })
 
+  // A cite collapsed to its year suffix ("2020a, b"): the date renders the suffix alone, or nothing
+  // when the style renders the suffix itself; a later date in the cite renders whole.
+  // ⛔ "2020b", "2021" and "2020": the year whole
+  it('renders a year suffix alone, for a cite collapsed to it', () => {
+    const year = { dateParts: [{ name: 'year' }] }
+    const ys = { s: 'b', only: true }
+    expect(formatDate({ 'date-parts': [[2020]] }, year, ys)).toBe('b')
+    expect(formatDate({ 'date-parts': [[2021]] }, year, ys)).toBe('2021')
+    expect(formatDate({ 'date-parts': [[2020]] }, year, { only: true })).toBe('')
+  })
+
   it('handles short year form', () => {
     const date = { 'date-parts': [[2024]] }
     expect(formatDate(date, {

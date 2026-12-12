@@ -217,6 +217,9 @@ export interface FormatContext {
   _secOpts?: Record<string, unknown>
   /** Per-cite disambiguation context (set by registry) */
   _disambig?: DisambiguationContext
+  /** Internal: the citation keeps its cites in the order given, not its sort's (set by registry,
+   *  which has sorted and grouped them) */
+  _ordered?: boolean
   /** Allow additional context properties */
   [key: string]: unknown
 }
@@ -363,6 +366,12 @@ export interface CiteRef {
   suppressAuthor?: boolean
   /** Internal: disambiguation context (set by registry) */
   _disambig?: DisambiguationContext
+  /** Internal, in a citation that groups its cites (set by registry): the cite renders without its
+   *  names (`off`) or with its year suffix alone (`only`); its first names record what they render
+   *  (`names`) */
+  _nn?: { off?: boolean; only?: boolean; names?: string }
+  /** Internal: the delimiter before the cite (set by registry) */
+  _delim?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -507,9 +516,10 @@ export interface NameFormatConfig {
 
 /**
  * Format a date according to CSL date configuration. `yearSuffix.s`, a cite's year suffix when its
- * style renders none, follows the first year that renders, and is then emptied.
+ * style renders none, follows the first year that renders, and is then emptied. With
+ * `yearSuffix.only`, a cite collapsed to its year suffix, that date renders the suffix alone.
  */
-export declare function formatDate(date: CslDate, config?: DateFormatConfig, yearSuffix?: { s?: string }): string
+export declare function formatDate(date: CslDate, config?: DateFormatConfig, yearSuffix?: { s?: string; only?: boolean }): string
 
 /** Date formatting configuration */
 export interface DateFormatConfig {

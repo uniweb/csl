@@ -459,7 +459,7 @@ These constructs compile to efficient JS and cover the vast majority of real-wor
 | Feature | Implemented in | Notes |
 |---|---|---|
 | **Full name disambiguation** | v0.6 (registry) | `disambiguate-add-givenname` (5 rules) + `disambiguate-add-names` |
-| **Cite collapsing / grouping** | v0.5 + v0.6 (registry) | Numeric range compression (`[1–3]`), author-date grouping (`collapse="year"/"year-suffix"`) |
+| **Cite collapsing / grouping** | v0.5 + v0.6 (registry) | Numeric range compression (`[1–3]`), author-date grouping by the names a cite renders (`collapse="year"/"year-suffix"/"year-suffix-ranged"`, `cite-group-delimiter`), with citeproc-js's delimiters |
 
 ### Explicitly out of scope
 
@@ -844,7 +844,7 @@ Citation registry, semantic HTML, and compiler gap fixes. 147 tests.
 
 10. **Per-cite disambiguation context.** Disambiguation state must flow per-cite, not per-item, because the same item could appear in different citation contexts. The `_disambig` object contains `expandAll`, `expandIndices`, `withInitials`, `etAlMin`, `etAlUseFirst`. It flows: `disambigState` → cite object → compiled citation function → `_nameConfig` → `formatNames`. Crucially, the compiled code must not bake in name config at compile time — the `_nameConfig(ctx, elementOpts)` runtime merging pattern (established in v0.2) naturally supports this.
 
-11. **Author-date collapsing operates on rendered output.** Rather than modifying the citation function's logic, the registry renders each cite individually, strips layout prefix/suffix using meta values, groups consecutive cites by `authorOnlyKey`, then reconstructs the collapsed string. This keeps the compiled style simple and the collapsing logic centralized in the registry.
+11. **Author-date collapsing operates on rendered output.** Rather than modifying the citation function's logic, the registry renders each cite individually, strips layout prefix/suffix using meta values, groups consecutive cites by `authorOnlyKey`, then reconstructs the collapsed string. This keeps the compiled style simple and the collapsing logic centralized in the registry. ⛔ It grouped John and Jane Smith's cites as one, dropped every cite's locator after its year ("(Kim, 2020, 2021)" for "(Kim, 2020, p. 5, 2021, p. 7)"), and its HTML was the text, escaped. The registry now plans the cluster and the style renders it: a citation that groups its cites records each cite's names, those its first `<names>` renders, for the registry to group the cites by; the registry says which cite renders without its names or with its year suffix alone, and the delimiter before each, and the style renders the cites in that order (`_nn`, `_delim`, `_ordered`).
 
 12. **Sentence-case must preserve acronyms context-sensitively.** Blindly lowercasing destroys "DNA" → "dna". But preserving all-caps words when the entire string is already all-caps (like "THE IMPACT OF DNA") would leave everything uppercase. The fix: check if the overall string is all-caps (then no words are special acronyms). For nocase-aware sentence case, only unprotected segments should be checked for all-caps detection — nocase content might have mixed case that makes the string appear mixed when it's actually all-caps in the unprotected parts.
 

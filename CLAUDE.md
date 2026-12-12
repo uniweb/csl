@@ -191,7 +191,7 @@ These are architecturally possible as registry plugins but not needed for web re
 ### Previously deferred, now implemented
 
 - **Full name disambiguation** (v0.6) — `disambiguate-add-givenname` (5 rules) + `disambiguate-add-names` in registry
-- **Cite collapsing** (v0.5 + v0.6) — Numeric range compression + author-date grouping (`collapse="year"/"year-suffix"`) in registry
+- **Cite collapsing** (v0.5 + v0.6) — Numeric range compression + author-date grouping (`collapse="year"/"year-suffix"/"year-suffix-ranged"`, `cite-group-delimiter`) in registry. The registry groups cites by the names they render, which a compiled style that groups its cites records (`_nn`), and the style renders the registry's plan for the cluster: the cites' order (`_ordered`), a cite without its names or with its year suffix alone, the delimiter before each (`_delim`, citeproc-js's rules)
 
 ## Web Display Styles
 

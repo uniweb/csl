@@ -45,6 +45,12 @@ export function generate(ast, locale, options = {}) {
   body.push(GROUPS)
   body.push('')
 
+  // A cite's names, for the registry to group the citation's cites by (CITE_NAMES)
+  if (ctx.citeNames?.size) {
+    body.push(CITE_NAMES)
+    body.push('')
+  }
+
   // _nameConfig: runtime name option resolution (global → section → element)
   body.push(`function _nameConfig(ctx, el) {
   const c = Object.assign({}, NAME_OPTS, ctx._secOpts || {}, el)
@@ -132,6 +138,10 @@ function styleNotice(info) {
  * Create a codegen context for tracking state during generation.
  */
 function createCodegenContext(ast, locale) {
+  // Whether the citation groups its cites (collapse="year…" or a cite-group-delimiter): the registry
+  // then renders a cite without its names, or with its year suffix alone, and joins the cites with
+  // the delimiters it gives them (see generateCitation)
+  const groupsCites = CITE_GROUPING.has(ast.citation?.collapseAttr) || ast.citation?.citeGroupDelimiter != null
   let varCounter = 0
   return {
     ast,
@@ -156,8 +166,33 @@ function createCodegenContext(ast, locale) {
     // bibliography, nor the other way round.
     yearSuffixAfterYear: !!ast.citation?.disambiguateAddYearSuffix &&
       !reaches(ast, (n) => n.type === 'text' && (n.variable === 'year-suffix' || n.variable === 'citation-label')),
+    groupsCites,
+    suffixCollapse: ast.citation?.collapseAttr === 'year-suffix' || ast.citation?.collapseAttr === 'year-suffix-ranged',
+    // The <names> a cite can render first, which record its names (CITE_NAMES): those the citation
+    // reaches, through its macros but not through a <substitute>, whose <names> renders what it does
+    citeNames: groupsCites ? citationNames(ast) : null,
   }
 }
+
+/** The <names> elements the citation reaches, through its macros, not through a <substitute> */
+function citationNames(ast) {
+  const found = new Set()
+  const seen = new Set()
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return
+    if (node.type === 'names') found.add(node)
+    if (node.type === 'text' && node.macro && !seen.has(node.macro)) {
+      seen.add(node.macro)
+      walk(ast.macros[node.macro])
+    }
+    for (const child of [...(node.children || []), ...(node.conditions || []), node.else]) walk(child)
+  }
+  walk(ast.citation?.layout)
+  return found
+}
+
+// The collapse values that group an author-date citation's cites (CSL)
+const CITE_GROUPING = new Set(['year', 'year-suffix', 'year-suffix-ranged'])
 
 /**
  * Whether the citation or the bibliography can render a node that passes `test`, through the
@@ -313,6 +348,29 @@ function _var(ctx, v, quiet) {
 
 function _term(ctx, v) {
   if (v && ctx._gf) ctx._gf.term = true
+  return v
+}`
+
+/**
+ * Generated code for a cite's names, in a citation that groups its cites (CSL cite grouping): the
+ * first <names> that renders in a cite records what it rendered in ctx._nn, for the registry to
+ * group the cites by, and renders nothing when ctx._nn.off asks it to (a cite after the first of its
+ * group, with collapse="year"). The groups around it count it as rendered. Names a <substitute> of
+ * these renders are theirs: `_nnOpen` takes the first <names> that opens, `_nnClose` records it.
+ */
+const CITE_NAMES = `function _nnOpen(ctx) {
+  const nn = ctx._nn
+  return !!nn && nn.names == null && !nn.busy && (nn.busy = true)
+}
+
+function _nnClose(ctx, own, v) {
+  if (own) {
+    ctx._nn.busy = false
+    if (v) {
+      ctx._nn.names = v
+      if (ctx._nn.off) return ''
+    }
+  }
   return v
 }`
 
@@ -546,13 +604,21 @@ function generateCitation(citNode, ctx) {
   // are alike (a stable sort).
   // ⛔ It was not read: APA cited "(Zeta, 2019; Adams, 2018)", where its sort, by author, then date,
   // gives "(Adams, 2018; Zeta, 2019)".
+  // A citation that groups its cites takes the registry's plan for them (see collapse in
+  // @citestyle/registry): ctx._ordered keeps the order they are given in, a cite's _nn says whether
+  // its names render (off) and whether its date renders its year suffix alone (only), and records
+  // the names, and its _delim is the delimiter before it. A citation that renders no <names> records
+  // none for each cite, alike (citeproc-js groups its cites as one).
+  const ys = [ctx.yearSuffixAfterYear && "s: (cite.item || cite)['year-suffix']", ctx.suffixCollapse && 'only: cite._nn?.only'].filter(Boolean)
+  const citeCtx = [ctx.hasSubst && '_sup: new Map()', ys.length && `_ys: { ${ys.join(', ')} }`, ctx.groupsCites && '_nn: cite._nn'].filter(Boolean)
   return `export function citation(cites, ctx = {}) {
   const _outerCtx = { ...ctx, _secOpts: CIT_NAME_OPTS, _L: _locale(ctx) }${sortCode ? `
-  if (cites.length > 1) cites = [...cites].sort((a, b) => citationSort(a.item || a, b.item || b, ctx))` : ''}
+  if (cites.length > 1${ctx.groupsCites ? ' && !ctx._ordered' : ''}) cites = [...cites].sort((a, b) => citationSort(a.item || a, b.item || b, ctx))` : ''}
   const rendered = cites.map(cite => {
-    ${ctx.hasSubst || ctx.yearSuffixAfterYear
-    ? `let ctx = { ..._outerCtx${ctx.hasSubst ? ', _sup: new Map()' : ''}${ctx.yearSuffixAfterYear ? ", _ys: { s: (cite.item || cite)['year-suffix'] }" : ''} }
-    if (cite._disambig) ctx._disambig = cite._disambig`
+    ${citeCtx.length
+    ? `let ctx = { ..._outerCtx, ${citeCtx.join(', ')} }
+    if (cite._disambig) ctx._disambig = cite._disambig${ctx.groupsCites && !ctx.citeNames.size ? `
+    if (cite._nn) cite._nn.names = ''` : ''}`
     : 'let ctx = cite._disambig ? { ..._outerCtx, _disambig: cite._disambig } : _outerCtx'}
     let item = cite.item || cite
     // The locator's type: its label, "page" when it has none; CSL 1.0.1's "sub verbo" is "sub-verbo"
@@ -560,7 +626,9 @@ function generateCitation(citNode, ctx) {
 ${body.code}
     return [${body.parts.join(', ')}].filter(v => v !== '').join('')
   })
-  const _raw = ${layout.prefix ? JSON.stringify(layout.prefix) + ' + ' : ''}rendered.join(${citeDelimiter})${layout.suffix ? ' + ' + JSON.stringify(layout.suffix) : ''}
+  const _raw = ${layout.prefix ? JSON.stringify(layout.prefix) + ' + ' : ''}${ctx.groupsCites
+    ? `rendered.map((r, i) => i ? (cites[i]._delim ?? ${citeDelimiter}) + r : r).join('')`
+    : `rendered.join(${citeDelimiter})`}${layout.suffix ? ' + ' + JSON.stringify(layout.suffix) : ''}
   const text = stripFormatting(_raw)
   const html = '<span class="csl-citation">${isSuperscript ? '<sup>' : ''}' + toHtml(_raw) + '${isSuperscript ? '</sup>' : ''}</span>'
   return { text, html }
@@ -965,6 +1033,9 @@ function generateNamesElement(node, ctx, indent) {
   ctx.reach.keys.add('and').add(elementOpts._etAlTerm || 'et-al')
 
   lines.push(`${indent}let ${v} = ''`)
+  // In a citation that groups its cites, the first names a cite renders are its names (CITE_NAMES)
+  const own = ctx.citeNames?.has(node) ? ctx.freshVar('_o') : null
+  if (own) lines.push(`${indent}const ${own} = _nnOpen(ctx)`)
   // A variable a <substitute> can render is read once, where its branch tests it
   const nv = node.variables.some((x) => ctx.subst.has(x)) ? ctx.freshVar('_nv') : null
   if (nv) lines.push(`${indent}let ${nv}`)
@@ -1040,6 +1111,7 @@ function generateNamesElement(node, ctx, indent) {
   }
   // For the groups around it: these names rendered, or were called and rendered nothing
   lines.push(`${indent}_var(ctx, ${v})`)
+  if (own) lines.push(`${indent}${v} = _nnClose(ctx, ${own}, ${v})`)
 
   let expr = v
   expr = applyFormatting(expr, node, ctx)
@@ -1101,11 +1173,12 @@ function generateDateElement(node, ctx, indent) {
   noteDateReach(node, ctx)
 
   // The first year a date renders in a cite or an entry takes the year suffix, when the style renders
-  // none (see yearSuffixAfterYear)
+  // none (see yearSuffixAfterYear); in a cite the registry collapses to its year suffix, that date
+  // renders the suffix alone
   const parts = node.form
     ? (node.datePartsAttr ? node.datePartsAttr.split('-') : ['year', 'month', 'day'])
     : (node.dateParts || []).map((dp) => dp.name)
-  const ys = ctx.yearSuffixAfterYear && parts.includes('year') ? ', ctx._ys' : ''
+  const ys = (ctx.yearSuffixAfterYear || ctx.suffixCollapse) && parts.includes('year') ? ', ctx._ys' : ''
   let value = `formatDate(${accessor}, _date(ctx._L, ${index})${ys})`
   if (ctx.sorting) {
     // In a sort key, the date's key, of the parts it renders (CSL)

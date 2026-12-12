@@ -690,6 +690,20 @@ describe('cite collapsing (year)', () => {
     expect(reg.cite([{ id: 'so-1' }, { id: 'so-2' }, { id: 'so-3' }]).text).toBe('(Adams, 2019; Smith, 2020, 2021)')
   })
 
+  // A cite after the first of its group renders all it renders but its names: its locator too. Its
+  // HTML is the style's, as any citation's. As citeproc-js cites it.
+  // ⛔ "(Kim, 2020, 2021)": the locators dropped, and the HTML the text, escaped, with no spans
+  it('keeps each cite but its names, and their HTML', () => {
+    const kim = (id, title, year) => ({ id, type: 'book', title, author: [{ family: 'Kim', given: 'Lee' }], issued: { 'date-parts': [[year]] }, publisher: 'Press' })
+    const reg = createRegistry(apaStyle)
+    reg.addItems([kim('kim-1', 'One', 2020), kim('kim-2', 'Two', 2021)])
+    const cit = reg.cite([{ id: 'kim-1', locator: '5', label: 'page' }, { id: 'kim-2', locator: '7', label: 'page' }])
+    expect(cit.text).toBe('(Kim, 2020, p. 5, 2021, p. 7)')
+    expect(cit.html).toBe('<span class="csl-citation">(<span class="csl-author">Kim</span>, <span class="csl-issued">2020</span>, p. <span class="csl-locator">5</span>, <span class="csl-issued">2021</span>, p. <span class="csl-locator">7</span>)</span>')
+    // Its author is suppressed as any citation's. ⛔ "(Kim, 2020, 2021)": no span to remove
+    expect(reg.cite([{ id: 'kim-1', locator: '5', label: 'page', suppressAuthor: true }, { id: 'kim-2', suppressAuthor: true }]).text).toBe('(2020, p. 5, 2021)')
+  })
+
   it('single cite does not trigger collapsing', () => {
     const items = [
       { id: 'sc-1', type: 'article-journal', title: 'Solo',
@@ -701,6 +715,92 @@ describe('cite collapsing (year)', () => {
 
     const cit = reg.cite([{ id: 'sc-1' }])
     expect(cit.text).toBe('(Smith, 2024)')
+  })
+})
+
+describe('cite grouping', () => {
+  const book = (id, family, given, year, title = id) => ({ id, type: 'book', title, author: [{ family, given }], issued: { 'date-parts': [[year]] }, publisher: 'Press' })
+  const paper = (id, given, title, journal) => ({ id, type: 'article-journal', title, 'container-title': journal, volume: '1', author: [{ family: 'Smith', given }], issued: { 'date-parts': [[2024]] } })
+  const load = async (name) => compileStyle(readFileSync(join(fixturesDir, name + '.csl'), 'utf-8'))
+  const inline = (citation, layout = '<layout delimiter="; ">') => compileStyle(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Grouping</title><id>grouping</id></info>
+  <macro name="author"><names variable="author"><name form="short"/></names></macro>
+  <citation disambiguate-add-year-suffix="true" ${citation}>
+    <sort><key variable="issued"/></sort>
+    ${layout}<group delimiter=" "><text macro="author"/><date variable="issued"><date-part name="year"/></date><group delimiter=" "><label variable="locator" form="short"/><text variable="locator"/></group></group></layout>
+  </citation>
+</style>`)
+
+  // In a citation that sorts its cites, a cite moves next to the first of its names (CSL), as
+  // citeproc-js groups them; Harvard sorts its cites by year. Chicago's citation does not sort, and
+  // they stay where they are, as in citeproc-js.
+  // ⛔ Harvard: "(Doe, 1999; Roe, 2002; Doe, 2006)"
+  it('groups the cites of a sorted citation by their names', async () => {
+    const items = [book('g-doe99', 'Doe', 'Ann', 1999), book('g-roe02', 'Roe', 'Bea', 2002), book('g-doe06', 'Doe', 'Ann', 2006)]
+    const cites = [{ id: 'g-doe99' }, { id: 'g-roe02' }, { id: 'g-doe06' }]
+    const harvard = createRegistry(await load('harvard'))
+    harvard.addItems(items)
+    expect(harvard.cite(cites).text).toBe('(Doe, 1999, 2006; Roe, 2002)')
+    const chicago = createRegistry(await load('chicago-author-date'))
+    chicago.addItems(items)
+    expect(chicago.cite(cites).text).toBe('(Doe 1999; Roe 2002; Doe 2006)')
+  })
+
+  // Cites are grouped by the names they render, not their family names: John and Jane Smith's, told
+  // apart by their given names, are not one group. As citeproc-js cites them.
+  // ⛔ "(John Smith 2024a, 2024b, 2024)": Jane Smith's under John's names
+  it('groups by the names a cite renders', async () => {
+    const reg = createRegistry(await load('chicago-author-date'))
+    reg.addItems([paper('n-1', 'John', 'First article', 'Nature'), paper('n-2', 'John', 'Second article', 'Science'), paper('n-3', 'Jane', 'Third article', 'Cell')])
+    expect(reg.cite([{ id: 'n-1' }, { id: 'n-2' }, { id: 'n-3' }]).text).toBe('(John Smith 2024a, 2024b; Jane Smith 2024)')
+  })
+
+  // collapse="year-suffix-ranged": three suffixes or more in a row are a range (CSL), Annual Reviews'
+  // "2024a–c". ⛔ "(Smith 2024a,b,c)"
+  it('makes a range of three year suffixes', async () => {
+    const reg = createRegistry(await load('annual-reviews-author-date'))
+    reg.addItems([paper('r-1', 'John', 'First article', 'Nature'), paper('r-2', 'John', 'Second article', 'Science'), paper('r-3', 'Jane', 'Third article', 'Cell')])
+    expect(reg.cite([{ id: 'r-1' }, { id: 'r-2' }, { id: 'r-3' }]).text).toBe('(Smith 2024a' + '\u2013' + 'c)')
+  })
+
+  // The delimiters as the CSL test suite has them (punctuation_DefaultYearSuffixDelimiter,
+  // sort_CiteGroupDelimiter, collapse_ChicagoAfterCollapse)
+  // ⛔ "(Aalto 2000a, b, c)": the year suffixes' delimiter was the cite-group-delimiter's default
+  it('puts the layout delimiter between year suffixes, by default', async () => {
+    const reg = createRegistry(await inline('collapse="year-suffix"', '<layout prefix="(" suffix=")" delimiter="; ">'))
+    reg.addItems([book('d-1', 'Aalto', 'Al', 2000, 'One'), book('d-2', 'Aalto', 'Al', 2000, 'Two'), book('d-3', 'Aalto', 'Al', 2000, 'Three')])
+    expect(reg.cite([{ id: 'd-1' }, { id: 'd-2' }, { id: 'd-3' }]).text).toBe('(Aalto 2000a; b; c)')
+  })
+
+  // ⛔ "Banda 1999; Aalto 2000; Aalto 2001": a cite-group-delimiter with no collapse did nothing
+  it('groups cites with a cite-group-delimiter and no collapse, each with its names', async () => {
+    const reg = createRegistry(await inline('cite-group-delimiter=", "'))
+    reg.addItems([book('c-1', 'Aalto', 'Al', 2000), book('c-2', 'Banda', 'Bo', 1999), book('c-3', 'Aalto', 'Al', 2001)])
+    expect(reg.cite([{ id: 'c-1' }, { id: 'c-2' }, { id: 'c-3' }]).text).toBe('Banda 1999; Aalto 2000, Aalto 2001')
+  })
+
+  // A citation that renders no names: its cites render the same names, none, and are one group (the
+  // CSL test suite's magic_ImplicitYearSuffixExplicitDelimiter), as citeproc-js cites them.
+  // ⛔ "(1965a; 1965b; 1970)": grouped by their authors, which it does not render
+  it('groups the cites of a citation that renders no names', async () => {
+    const reg = createRegistry(await compileStyle(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Years</title><id>years</id></info>
+  <citation disambiguate-add-year-suffix="true" collapse="year-suffix" year-suffix-delimiter=",">
+    <layout prefix="(" suffix=")" delimiter="; "><date variable="issued"><date-part name="year"/></date></layout>
+  </citation>
+</style>`))
+    reg.addItems([book('y-1', 'Doe', 'Al', 1965, 'One'), book('y-2', 'Roe', 'Bo', 1965, 'Two'), book('y-3', 'Poe', 'Cy', 1970, 'Three')])
+    expect(reg.cite([{ id: 'y-1' }, { id: 'y-2' }, { id: 'y-3' }]).text).toBe('(1965a,b, 1970)')
+  })
+
+  // ⛔ "(Garcia 1998 p. 67; Wong 1999, 2000)": the locators dropped
+  it('puts the after-collapse-delimiter after a cite with a locator', async () => {
+    const reg = createRegistry(await inline('collapse="year" after-collapse-delimiter="; "', '<layout prefix="(" suffix=")" delimiter=", ">'))
+    reg.addItems([book('a-1', 'Wong', 'Wu', 1999), book('a-2', 'Wong', 'Wu', 2000), book('a-3', 'Garcia', 'Gil', 1998)])
+    const cites = [{ id: 'a-1', locator: '328' }, { id: 'a-2', locator: '475' }, { id: 'a-3', locator: '67' }]
+    expect(reg.cite(cites).text).toBe('(Garcia 1998 p. 67; Wong 1999 p. 328; 2000 p. 475)')
   })
 })
 

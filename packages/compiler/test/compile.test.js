@@ -532,6 +532,40 @@ describe('bibliography sort', () => {
   })
 })
 
+describe('cite grouping', () => {
+  const style = (yearSuffix) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Grouping Test</title><id>grouping</id></info>
+  <citation disambiguate-add-year-suffix="true" collapse="year-suffix">
+    <sort><key variable="issued" sort="descending"/></sort>
+    <layout delimiter="; "><group delimiter=" "><names variable="author"><name form="short"/><substitute><names variable="editor"/></substitute></names><group><date variable="issued"><date-part name="year"/></date>${yearSuffix}</group></group></layout>
+  </citation>
+</style>`
+  const item = (title, year, suffix) => ({ type: 'book', title, author: [{ family: 'Smith', given: 'Jo' }], issued: { 'date-parts': [[year]] }, ...(suffix && { 'year-suffix': suffix }) })
+  const a = item('A', 2020, 'a')
+  const b = item('B', 2021)
+  const c = item('C', 2020, 'b')
+
+  // A citation that groups its cites renders the registry's plan for them (@citestyle/registry):
+  // their order (_ordered), a cite without its names (_nn.off) or with its year suffix alone
+  // (_nn.only), and the delimiter before it (_delim). Its first <names> records the names it
+  // renders, those of its <substitute> too, in _nn. ⛔ Ignored: "Smith 2021; Smith 2020a; Smith
+  // 2020b", by the sort, every cite whole, the layout's delimiter between them.
+  it('renders the plan the registry gives it, and records the names', async () => {
+    for (const ys of ['<text variable="year-suffix"/>', '']) {
+      const s = await compileAndEval(style(ys))
+      const plan = [{ item: a }, { item: b, _nn: { off: true }, _delim: ', ' }, { item: c, _nn: { off: true, only: true }, _delim: ' & ' }]
+      expect(s.citation(plan, { _ordered: true }).text).toBe('Smith 2020a, 2021 & b')
+      const nn = {}
+      s.citation([{ item: a, _nn: nn }])
+      expect(nn.names).toContain('Smith')
+      const edited = {}
+      s.citation([{ item: { ...a, author: undefined, editor: [{ family: 'Roe', given: 'Al' }] }, _nn: edited }])
+      expect(edited.names).toContain('Roe')
+    }
+  })
+})
+
 describe('year suffix after the year', () => {
   const style = (citeExtra = '') => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">

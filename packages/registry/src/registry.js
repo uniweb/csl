@@ -166,8 +166,8 @@ export function createRegistry(style, options = {}) {
     let result
     if (collapse === 'citation-number' && resolvedCites.length > 1) {
       result = collapseNumericCitation(resolvedCites, ctx)
-    } else if ((collapse === 'year' || collapse === 'year-suffix' || collapse === 'year-suffix-ranged') && resolvedCites.length > 1) {
-      result = collapseAuthorDateCitation(resolvedCites, ctx, collapse)
+    } else if ((CITE_GROUPING.has(collapse) || style.meta?.citeGroupDelimiter != null) && resolvedCites.length > 1) {
+      result = groupCitation(resolvedCites, ctx, CITE_GROUPING.has(collapse) ? collapse : null)
     } else {
       result = style.citation(resolvedCites, ctx)
     }
@@ -253,114 +253,97 @@ export function createRegistry(style, options = {}) {
   // ── Author-date cite collapsing ──────────────────────────────────────────
 
   /**
-   * Collapse author-date citations by grouping consecutive same-author cites.
+   * Group an author-date citation's cites, and collapse them (CSL cite grouping and collapsing).
    *
-   * collapse="year":         (Smith, 2020, 2021; Jones, 2019)
-   * collapse="year-suffix":  (Smith, 2020a, b; Jones, 2019)
+   * Cites whose names render alike are a group; a cite that renders none is in none, but in a
+   * citation that renders no names at all, whose cites are one group. In a citation that sorts its
+   * cites, a cite moves next to the first of its group, after the others it sorts with; citeproc-js
+   * groups only a sorted citation's cites. Then, with collapse:
+   *
+   *   "year"                a cite after the first of its group has no names:
+   *                         (Smith 2020, 2021, p. 5; Jones 2019)
+   *   "year-suffix"         one of the year of the cite before it, its year suffix alone:
+   *                         (Smith 2020a, b; Jones 2019)
+   *   "year-suffix-ranged"  three suffixes or more in a row, a range: (Smith 2020a–c, e)
+   *
+   * A cite-group-delimiter with no collapse groups the cites, each with its names. A cite keeps all
+   * it renders after its names and year: its locator, its suffix. The style renders the cluster
+   * (citation(), a cite's _nn and _delim, see the compiler), its HTML as any citation's.
+   *
+   * The delimiters are citeproc-js's, as the CSL test suite has them. Before a cite collapsed to its
+   * suffix, with no locator: the cite-group-delimiter, else the year-suffix-delimiter, else the
+   * layout's. With an after-collapse-delimiter: it follows a cite with a locator, a collapsed group,
+   * and a cite that is not collapsed before another (but with collapse="year-suffix"); the layout's
+   * delimiter is the others'. Otherwise, in a group: the cite-group-delimiter, else ", " before a
+   * collapsed cite of an in-text style; and the layout's delimiter between groups.
    */
-  function collapseAuthorDateCitation(resolvedCites, ctx, collapseMode) {
-    const layoutDelim = style.meta?.citationLayoutDelimiter || '; '
-    const layoutPrefix = style.meta?.citationLayoutPrefix || ''
-    const layoutSuffix = style.meta?.citationLayoutSuffix || ''
-    const citeGroupDelim = style.meta?.citeGroupDelimiter || ', '
-    const yearSuffixDelim = style.meta?.yearSuffixDelimiter || citeGroupDelim
-    const afterCollapseDelim = style.meta?.afterCollapseDelimiter || layoutDelim
+  function groupCitation(resolvedCites, ctx, collapseMode) {
+    const meta = style.meta || {}
+    const layoutDelim = meta.citationLayoutDelimiter || '; '
+    const groupDelim = meta.citeGroupDelimiter
+    const afterCollapse = meta.afterCollapseDelimiter
+    const suffixDelim = groupDelim ?? meta.yearSuffixDelimiter ?? layoutDelim
+    const bySuffix = collapseMode === 'year-suffix' || collapseMode === 'year-suffix-ranged'
 
-    // Render each cite individually
-    const citeData = resolvedCites.map(cite => {
-      const result = style.citation([cite], ctx)
-      // Strip layout prefix/suffix to get inner content
-      let inner = result.text
-      if (layoutPrefix && inner.startsWith(layoutPrefix)) inner = inner.slice(layoutPrefix.length)
-      if (layoutSuffix && inner.endsWith(layoutSuffix)) inner = inner.slice(0, -layoutSuffix.length)
-
-      const year = String(cite.item.issued?.['date-parts']?.[0]?.[0] || '')
-      const yearSuffix = cite.item['year-suffix'] || ''
-
+    // Each cite's names, as it renders them: the style records them in its _nn, '' in a citation
+    // that renders no names
+    let cites = resolvedCites.map((cite) => {
+      const nn = {}
+      style.citation([{ ...cite, _nn: nn }], { ...ctx, _ordered: true })
       return {
         cite,
-        inner,
-        authorKey: authorOnlyKey(cite.item),
-        year,
-        yearSuffix,
-        yearStr: year + yearSuffix,
+        names: nn.names,
+        year: String(cite.item.issued?.['date-parts']?.[0]?.[0] ?? ''),
+        suffix: cite.item['year-suffix'] || '',
+        locator: cite.locator != null && cite.locator !== '',
       }
     })
 
-    // Group consecutive cites by author
-    const authorGroups = []
-    let currentGroup = [citeData[0]]
-    for (let i = 1; i < citeData.length; i++) {
-      if (citeData[i].authorKey && citeData[i].authorKey === currentGroup[0].authorKey) {
-        currentGroup.push(citeData[i])
-      } else {
-        authorGroups.push(currentGroup)
-        currentGroup = [citeData[i]]
+    if (style.citationSort) {
+      const groups = new Map()
+      for (const c of cites) {
+        const group = c.names != null && groups.get(c.names)
+        if (group) group.push(c)
+        else groups.set(c.names ?? Symbol('none'), [c])
       }
-    }
-    authorGroups.push(currentGroup)
-
-    // Check if any group has >1 cite (otherwise no collapsing needed)
-    const hasMultiCiteGroup = authorGroups.some(g => g.length > 1)
-    if (!hasMultiCiteGroup) {
-      return style.citation(resolvedCites, ctx)
+      cites = [...groups.values()].flat()
     }
 
-    // Build collapsed output
-    const groupStrs = authorGroups.map(group => {
-      if (group.length === 1) return group[0].inner
+    cites.forEach((c, i) => {
+      const p = cites[i - 1]
+      c.same = !!p && c.names != null && c.names === p.names
+      c.collapsed = c.same && !!collapseMode
+      c.only = c.collapsed && bySuffix && !!c.suffix && !!p.suffix && c.year !== '' && c.year === p.year
+      if (!p) return
+      if (c.only && !c.locator) c.delim = suffixDelim
+      else if (afterCollapse != null && collapseMode) {
+        const after = p.locator || (p.collapsed && !c.collapsed) ||
+          (!p.collapsed && !c.collapsed && collapseMode !== 'year-suffix')
+        c.delim = after ? afterCollapse : layoutDelim
+      } else if (c.same && groupDelim != null) c.delim = groupDelim
+      else if (c.collapsed && meta.class !== 'note') c.delim = ', '
+      else c.delim = layoutDelim
+    })
 
-      const first = group[0]
-      // Extract the author portion from the first cite's inner text
-      // by finding where the year starts
-      const yearIdx = first.inner.lastIndexOf(first.yearStr)
-      if (yearIdx < 0) {
-        // Can't find year — fall back to no collapsing for this group
-        return group.map(c => c.inner).join(layoutDelim)
-      }
-      const authorPart = first.inner.slice(0, yearIdx)
-
-      if (collapseMode === 'year-suffix' || collapseMode === 'year-suffix-ranged') {
-        // Sub-group by year within this author group
-        const yearSubgroups = []
-        let currentYearGroup = [group[0]]
-        for (let i = 1; i < group.length; i++) {
-          if (group[i].year === currentYearGroup[0].year) {
-            currentYearGroup.push(group[i])
-          } else {
-            yearSubgroups.push(currentYearGroup)
-            currentYearGroup = [group[i]]
-          }
+    if (collapseMode === 'year-suffix-ranged') {
+      for (let i = 0; i < cites.length; i++) {
+        let j = i
+        while (j + 1 < cites.length && cites[j + 1].only && !cites[j].locator && !cites[j + 1].locator &&
+          suffixRank(cites[j + 1].suffix) === suffixRank(cites[j].suffix) + 1) j++
+        if (j - i >= 2) {
+          for (let k = i + 1; k < j; k++) cites[k].dropped = true
+          cites[j].delim = '\u2013'
         }
-        yearSubgroups.push(currentYearGroup)
-
-        const yearParts = yearSubgroups.map((yg, yi) => {
-          if (yg.length === 1) {
-            return yi === 0 ? yg[0].yearStr : yg[0].yearStr
-          }
-          // First cite shows full year+suffix, subsequent show suffix only
-          const firstYearStr = yg[0].yearStr
-          const suffixes = yg.slice(1).map(c => c.yearSuffix || c.yearStr)
-          return firstYearStr + yearSuffixDelim + suffixes.join(yearSuffixDelim)
-        })
-        return authorPart + yearParts.join(citeGroupDelim)
+        i = j
       }
+      cites = cites.filter((c) => !c.dropped)
+    }
 
-      // collapse="year": show first cite fully, subsequent show year+suffix
-      const yearStrs = group.slice(1).map(c => c.yearStr)
-      return authorPart + first.yearStr + citeGroupDelim + yearStrs.join(citeGroupDelim)
-    })
-
-    const innerText = groupStrs.join(afterCollapseDelim)
-    const text = layoutPrefix + innerText + layoutSuffix
-
-    // Build HTML: wrap in citation span, convert inner content to HTML
-    const html = '<span class="csl-citation">' + escapeForHtml(text).replace(
-      escapeForHtml(layoutPrefix),
-      layoutPrefix ? escapeForHtml(layoutPrefix) : ''
-    ) + '</span>'
-
-    return { text, html }
+    return style.citation(cites.map((c) => ({
+      ...c.cite,
+      _nn: { off: c.collapsed, only: c.only },
+      _delim: c.delim,
+    })), { ...ctx, _ordered: true })
   }
 
   // ── Name disambiguation ─────────────────────────────────────────────────
@@ -722,21 +705,6 @@ function authorKey(item) {
 }
 
 /**
- * Generate a key from author family names only (for collapsing).
- * Ignores given names — two items with the same family names collapse.
- */
-function authorOnlyKey(item) {
-  const names = item.author || item.editor || []
-  if (!names.length) return ''
-  return names.map(n => {
-    if (n.literal) return n.literal
-    const ndp = n['non-dropping-particle'] || ''
-    const dp = n['dropping-particle'] || ''
-    return [dp, ndp, n.family].filter(Boolean).join(' ')
-  }).join(';')
-}
-
-/**
  * Replace the author portion in text output with the substitute string.
  */
 function replaceAuthorInText(text, item, substitute) {
@@ -772,6 +740,16 @@ function escapeForHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+}
+
+// The collapse values that group an author-date citation's cites (CSL)
+const CITE_GROUPING = new Set(['year', 'year-suffix', 'year-suffix-ranged'])
+
+/** A year suffix's rank: "a" is 1, "z" 26, "aa" 27 */
+function suffixRank(s) {
+  let n = 0
+  for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 96
+  return n
 }
 
 /**

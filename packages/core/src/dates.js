@@ -17,9 +17,11 @@ import { getTerm, dayOrdinal } from './locale.js'
  *   ordinals are its terms. Without one (a style compiled before format-time locales), a short
  *   month is the long name's first three letters and a day ordinal is English, as such styles
  *   rendered them.
- * @param {{ s?: string }} [yearSuffix] - A cite's or an entry's year suffix, when the style renders
- *   none: it follows the year, after a range's last year ("2020a", "2019–2020a"), and `s` is
- *   then emptied, so a later date in the cite has none (CSL)
+ * @param {{ s?: string, only?: boolean }} [yearSuffix] - A cite's or an entry's year suffix, when
+ *   the style renders none: it follows the year, after a range's last year ("2020a",
+ *   "2019–2020a"), and `s` is then emptied, so a later date in the cite has none (CSL). With
+ *   `only`, a cite collapsed to its year suffix ("2020a, b"), the date renders the suffix alone, or
+ *   nothing when the style renders it, and `only` is then cleared.
  * @returns {string} Formatted date string
  */
 export function formatDate(date, config = {}, yearSuffix) {
@@ -38,6 +40,13 @@ export function formatDate(date, config = {}, yearSuffix) {
     delimiter = '',
     locale,
   } = config
+
+  if (yearSuffix?.only && parts[0][0] != null && dateParts.some((p) => p.name === 'year')) {
+    const s = yearSuffix.s || ''
+    yearSuffix.only = false
+    yearSuffix.s = ''
+    return s
+  }
 
   const dp = parts[0]
   const year = dp[0]
