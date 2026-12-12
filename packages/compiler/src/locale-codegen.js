@@ -50,6 +50,7 @@ export function createReach() {
     quotes: false,
     pageRanges: false,
     punctuation: false, // the bibliography moves punctuation inside closing quotes
+    title: false, // a variable is title-cased, in its item's language or the locale's (_title)
   }
 }
 

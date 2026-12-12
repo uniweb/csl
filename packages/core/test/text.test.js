@@ -43,7 +43,60 @@ describe('titleCase', () => {
 
   it('lowercases a stop word capitalized mid-title, and keeps every other capitalized word', () => {
     expect(titleCase('Pride And Prejudice')).toBe('Pride and Prejudice')
-    expect(titleCase('Fairness-aware Machine Learning')).toBe('Fairness-aware Machine Learning')
+    // Each part of a compound is a word (below): "aware" is lowercase
+    expect(titleCase('Fairness-aware Machine Learning')).toBe('Fairness-Aware Machine Learning')
+  })
+
+  // The CSL test suite's title-case fixtures, as citeproc-js cases them
+  // ⛔ "Twenty-one", "Out-of-fashion", "Self-evaluation", "Scientist–practitioner", "Cat/mouse": a
+  // compound was one word, its first letter alone capitalized
+  it('cases each part of a hyphenated, dashed or slashed word as a word', () => {
+    expect(titleCase('up twenty-one down')).toBe('Up Twenty-One Down')
+    expect(titleCase('out-of-fashion initiatives: a second story')).toBe('Out-of-Fashion Initiatives: A Second Story')
+    expect(titleCase('core self-evaluation traits—self-esteem—with job satisfaction')).toBe('Core Self-Evaluation Traits—Self-Esteem—with Job Satisfaction')
+    expect(titleCase('closing the scientist–practitioner gap')).toBe('Closing the Scientist–Practitioner Gap')
+    expect(titleCase('a cat/mouse pencil')).toBe('A Cat/Mouse Pencil')
+    // The first part even a stop word; a letter alone after it as written
+    expect(titleCase('living an up-to-date life')).toBe('Living an Up-to-Date Life')
+    expect(titleCase('07-x test')).toBe('07-x Test')
+  })
+
+  // ⛔ "Doe? a Life"
+  it('capitalizes a stop word after a question mark or an exclamation mark', () => {
+    expect(titleCase('why do we cite? a study')).toBe('Why Do We Cite? A Study')
+    expect(titleCase("john d'Doe! a life")).toBe("John d'Doe! A Life")
+  })
+
+  // ⛔ "John Von Doe", "Brown V. Board", "R V Smith", "Β-Carotine" (a capital beta)
+  it('leaves a lowercase name particle, "v." and a lone Greek letter as written', () => {
+    expect(titleCase('john von doe and john de doe')).toBe('John von Doe and John de Doe')
+    expect(titleCase('letters of Vincent Van Gogh')).toBe('Letters of Vincent Van Gogh')
+    expect(titleCase('Brown v. Board of Education')).toBe('Brown v. Board of Education')
+    expect(titleCase('r v smith and man vs. machine')).toBe('R v Smith and Man vs. Machine')
+    expect(titleCase('henry V and John V. Smith')).toBe('Henry V and John V. Smith')
+    expect(titleCase('BROWN V. BOARD OF EDUCATION')).toBe('Brown v. Board of Education')
+    expect(titleCase('saline solution of β-carotine')).toBe('Saline Solution of β-Carotine')
+  })
+
+  // A value's markup is not words. ⛔ "My <Sc>small Caps Phrase</sc>"
+  it('keeps markup tags as written', () => {
+    expect(titleCase('my <sc>small caps phrase</sc> in a title')).toBe('My <sc>Small Caps Phrase</sc> in a Title')
+    expect(titleCase('here <span style="font-variant: small-caps;">is</span> one')).toBe('Here <span style="font-variant: small-caps;">Is</span> One')
+    expect(titleCase('a <span class="nocase">pH</span> <i>study</i>')).toBe('A pH <i>Study</i>')
+  })
+})
+
+describe('applyTextCase', () => {
+  // CSL title-cases English only: a language that does not start with "en", as citeproc-js reads
+  // it (its first two letters), leaves the text as written. ⛔ "Syntax Und Stilistik"
+  it('title-cases English text only', () => {
+    expect(applyTextCase('Syntax und Stilistik', 'title', 'de')).toBe('Syntax und Stilistik')
+    expect(applyTextCase('his anonymous life', 'title', 'fr French language')).toBe('his anonymous life')
+    expect(applyTextCase('his <span class="nocase">anonymous</span> life', 'title', 'FR')).toBe('his anonymous life')
+    for (const lang of ['en', 'en-GB', 'English', undefined, '']) {
+      expect(applyTextCase('his anonymous life', 'title', lang)).toBe('His Anonymous Life')
+    }
+    expect(applyTextCase('his anonymous life', 'uppercase', 'de')).toBe('HIS ANONYMOUS LIFE')
   })
 })
 

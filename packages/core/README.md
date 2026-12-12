@@ -73,9 +73,9 @@ formatDate(
 
 All transforms respect `<span class="nocase">` protection in CSL-JSON values — brand names like "iPhone" and chemical terms like "pH" are preserved.
 
-#### `applyTextCase(str, textCase)`
+#### `applyTextCase(str, textCase, lang?)`
 
-Unified entry point for all CSL text-case values.
+Unified entry point for all CSL text-case values. Title case is for English only (CSL 1.0.2): given a `lang` that does not start with "en" (an item's `language`, or the language of the locale a style formats in), `'title'` leaves the text as written. A compiled style passes it for each variable it title-cases.
 
 ```javascript
 import { applyTextCase } from '@citestyle/core'
@@ -85,13 +85,14 @@ applyTextCase('A STUDY OF DNA', 'sentence')            // "A study of DNA"
 applyTextCase('proceedings of the IEEE', 'title')      // "Proceedings of the IEEE"
 applyTextCase('<span class="nocase">iPhone</span> sales', 'uppercase')
                                                        // "IPHONE SALES" → no: "iPhone SALES"
+applyTextCase('Syntax und Stilistik', 'title', 'de')   // "Syntax und Stilistik"
 ```
 
 **Supported values**: `'lowercase'`, `'uppercase'`, `'capitalize-first'`, `'capitalize-all'`, `'title'`, `'sentence'`.
 
 #### Individual transforms
 
-- **`titleCase(str)`** — Title case with stop-word handling. Preserves acronyms and nocase spans.
+- **`titleCase(str)`** — Title case with stop-word handling, as CSL 1.0.2 and citeproc-js case it: each part of a hyphenated, dashed or slashed word is a word ("Self-Evaluation", "Out-of-Fashion"); a stop word after a colon, a question mark or an exclamation mark is capitalized; lowercase name particles (von, van, de) and a lone Greek letter ("β-Carotene") stay as written. Preserves acronyms, nocase spans and markup tags (`<i>`, `<sc>`).
 - **`sentenceCase(str)`** — Lowercase all but first word. Preserves all-caps acronyms (DNA, USA) in mixed-case input.
 - **`capitalize(str)`** — Capitalize the first character.
 - **`stripNocaseSpans(str)`** — Remove `<span class="nocase">` tags without changing case. Used when a value passes through without any text-case transform.

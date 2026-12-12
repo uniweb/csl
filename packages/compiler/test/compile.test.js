@@ -532,6 +532,26 @@ describe('bibliography sort', () => {
   })
 })
 
+describe('title case and an item\'s language', () => {
+  const style = (defaultLocale) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${defaultLocale ? ` default-locale="${defaultLocale}"` : ''}>
+  <info><title>Title Case</title><id>title-case</id></info>
+  <citation><layout><text variable="title" text-case="title"/></layout></citation>
+</style>`
+  const item = (language) => ({ type: 'book', title: 'Syntax und Stilistik', ...(language && { language }) })
+
+  // A variable's title case is for an English item (CSL 1.0.2): its language, else the language of
+  // the locale it is formatted in. ⛔ "Syntax Und Stilistik" in each
+  it('title-cases a variable of an English item only', async () => {
+    const english = await compileAndEval(style())
+    expect(english.citation([{ item: item('de') }]).text).toBe('Syntax und Stilistik')
+    expect(english.citation([{ item: item() }]).text).toBe('Syntax Und Stilistik')
+    const german = await compileAndEval(style('de-DE'))
+    expect(german.citation([{ item: item() }]).text).toBe('Syntax und Stilistik')
+    expect(german.citation([{ item: item('en') }]).text).toBe('Syntax Und Stilistik')
+  })
+})
+
 describe('punctuation where elements meet', () => {
   const style = `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">

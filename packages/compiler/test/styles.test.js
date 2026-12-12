@@ -449,7 +449,10 @@ describe('Harvard - Cite Them Right 12th edition', () => {
     const mla = readFileSync(join(fixturesDir, 'mla.csl'), 'utf-8') // default-locale="en-US"
     const german = await compileAndEval(mla, { locale: 'de-DE' })
     expect(german.bibliography(article).text).toContain('Smith, John Andrew, und Barbara Carol Jones')
-    expect(german.bibliography(article).text).toContain('\u201eNeural Correlates of Consciousness\u201c')
+    // An item with no language is in the locale's, German: CSL title-cases English only. The
+    // article in English is. ⛔ "„Neural Correlates of Consciousness“" for both
+    expect(german.bibliography(article).text).toContain('\u201eNeural correlates of consciousness\u201c')
+    expect(german.bibliography({ ...article, language: 'en' }).text).toContain('\u201eNeural Correlates of Consciousness\u201c')
   })
 
   it('formats article-journal bibliography in British English (en-GB)', async () => {

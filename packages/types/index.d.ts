@@ -539,8 +539,9 @@ export interface DateFormatConfig {
   locale?: ResolvedLocale
 }
 
-/** Apply text-case transform with nocase span protection */
-export declare function applyTextCase(str: string, textCase: string): string
+/** Apply text-case transform with nocase span protection. With `lang` (an item's language, or the
+ *  locale's) that does not start with "en", title case leaves the text as written (CSL 1.0.2). */
+export declare function applyTextCase(str: string, textCase: string, lang?: string): string
 
 /** Title-case a string (nocase-aware) */
 export declare function titleCase(str: string): string

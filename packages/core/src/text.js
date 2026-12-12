@@ -57,14 +57,25 @@ const TITLE_STOP_WORDS = new Set([
   'the', 'till', 'to', 'up', 'via', 'with', 'yet',
 ])
 
+// Words a title leaves lowercase as written, as citeproc-js does: name particles ("John von Doe")
+// and "versus" ("Brown v. Board of Education"). Written with a capital, they keep it ("Van Gogh",
+// "Henry V", "John V. Smith")
+const TITLE_PARTICLES = new Set(['de', "d'", 'd\u2019', 'van', 'von', 'v', 'vs'])
+
 /**
  * Convert text to title case, as CSL 1.0.2 defines it: in a lowercase or mixed-case string,
  * capitalize the first character of each lowercase word and keep the case of every word that has
  * capitals of its own (an acronym such as "AI", a name such as "iPhone" or "LLMs"); in an
  * all-caps string, capitalize each word and lowercase the rest. Stop words (articles,
  * prepositions, conjunctions) are lowercase unless they are the first or the last word, or
- * follow a colon. Punctuation around a word ("AI:", "(and") is not part of it. Text inside
- * `<span class="nocase">` is kept as written and still counts for first and last.
+ * follow a colon, a question mark or an exclamation mark. Punctuation around a word ("AI:",
+ * "(and") is not part of it. Text inside `<span class="nocase">` is kept as written and still
+ * counts for first and last.
+ *
+ * The parts of a word joined by a hyphen, a dash or a slash are cased as words, as citeproc-js
+ * cases them ("Self-Evaluation", "Out-of-Fashion", "Scientist\u2013Practitioner"); the first part of
+ * one is capitalized, even a stop word ("Up-to-Date"). A lone Greek letter is never capitalized
+ * ("\u03b2-Carotene"), nor a name particle written lowercase ("von").
  *
  * @param {string} str
  * @returns {string}
@@ -72,13 +83,18 @@ const TITLE_STOP_WORDS = new Set([
 export function titleCase(str) {
   if (!str) return ''
   const segments = str.includes('<span class="nocase">') ? parseNocaseSegments(str) : [{ text: str, protect: false }]
-  const plainStr = str.replace(NOCASE_RE, '$1')
+  // Markup in the value (<i>, <sc>, <span style="…">) is not words: each tag is cased as a mark
+  // without letters, and put back as written
+  const tags = []
+  for (const seg of segments) if (!seg.protect) seg.text = seg.text.replace(MARKUP, (tag) => tags.push(tag) && '\uE030')
+  const plainStr = segments.map((seg) => seg.text).join('')
   // Detect all-caps across the full string (then its all-caps words are not acronyms)
   const isAllCaps = plainStr === plainStr.toUpperCase() && /\p{L}/u.test(plainStr)
   const totalWords = segments.reduce((n, seg) => n + seg.text.split(/\s+/).filter((w) => w.trim()).length, 0)
 
   let index = 0
-  let afterColon = false
+  let afterPunct = false
+  let t = 0
   return segments
     .map((seg) =>
       seg.text
@@ -88,37 +104,59 @@ export function titleCase(str) {
           index++
           const out = seg.protect
             ? word
-            : titleCaseWord(word, { first: index === 1, last: index === totalWords, afterColon, isAllCaps })
-          afterColon = ENDS_WITH_COLON.test(word)
+            : titleCaseWord(word, { first: index === 1, last: index === totalWords, afterPunct, isAllCaps })
+          afterPunct = ENDS_A_PHRASE.test(word)
           return out
         })
         .join('')
     )
     .join('')
+    .replace(/\uE030/g, () => tags[t++])
 }
+
+/** Markup tags a CSL-JSON value may carry (citeproc-js reads these); nocase spans are read apart. */
+const MARKUP = /<\/?(?:i|b|sc|sup|sub|span)(?:\s[^<>]*)?>/gi
 
 /** A word's leading punctuation, the word, and its trailing punctuation (and formatting tokens). */
 const WORD_PARTS = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su
 
-/** A word that closes on a colon, maybe before formatting tokens: the next word starts a subtitle. */
-const ENDS_WITH_COLON = /:[--]*$/
+/** A word that closes on a colon, a question mark or an exclamation mark, maybe before formatting
+ * tokens or markup: the next word starts a subtitle or a sentence. */
+const ENDS_A_PHRASE = /[:?!][\uE000-\uE007\uE020-\uE022\uE030]*$/
+
+/** What joins the parts of a compound word: a hyphen, a dash, a slash. */
+const COMPOUND = /([-\u2010\u2011\u2013\u2014/])/
 
 /**
- * One word of a title-cased string.
+ * One word of a title-cased string, each part of a compound as a word.
  *
  * @param {string} word - a word with any punctuation around it
- * @param {{ first: boolean, last: boolean, afterColon: boolean, isAllCaps: boolean }} at
+ * @param {{ first: boolean, last: boolean, afterPunct: boolean, isAllCaps: boolean }} at
  */
-function titleCaseWord(word, { first, last, afterColon, isAllCaps }) {
+function titleCaseWord(word, { first, last, afterPunct, isAllCaps }) {
   const [, pre, core, post] = word.match(WORD_PARTS)
   if (!core) return word
-  const lower = core.toLowerCase()
-  const stop = TITLE_STOP_WORDS.has(lower) && !first && !last && !afterColon
-  if (isAllCaps) return pre + (stop ? lower : core.charAt(0).toUpperCase() + core.slice(1).toLowerCase()) + post
-  if (core === lower) return pre + (stop ? core : core.charAt(0).toUpperCase() + core.slice(1)) + post
+  const parts = core.split(COMPOUND)
+  const n = parts.length
+  // A letter alone after the first part stays as written ("07-x"), as citeproc-js leaves it
+  return pre + parts.map((part, i) => i % 2 || (i && part.length === 1) ? part : titleCasePart(part, {
+    // The first part of a compound is capitalized as the first word is, even a stop word
+    lead: (first || afterPunct || n > 1) && i === 0,
+    last: last && i === n - 1,
+    isAllCaps,
+  })).join('') + post
+}
+
+function titleCasePart(part, { lead, last, isAllCaps }) {
+  if (!part || /^\p{Script=Greek}$/u.test(part)) return part
+  const lower = part.toLowerCase()
+  const particle = TITLE_PARTICLES.has(lower)
+  const stop = (particle || TITLE_STOP_WORDS.has(lower)) && !lead && !last
+  if (isAllCaps) return stop ? lower : part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
+  if (part === lower) return stop ? part : part.charAt(0).toUpperCase() + part.slice(1)
   // A word with capitals of its own keeps them, save a stop word capitalized mid-title ("And")
-  if (stop && core === core.charAt(0) + core.slice(1).toLowerCase()) return pre + lower + post
-  return word
+  if (stop && !particle && part === part.charAt(0) + part.slice(1).toLowerCase()) return lower
+  return part
 }
 
 /**
@@ -252,12 +290,19 @@ function _capitalizeInner(str) {
  * This is the single entry point used by compiled styles — routes to
  * the appropriate transform function with nocase span handling.
  *
+ * Title case is for English only (CSL 1.0.2): given the language of what is cased, a value that
+ * does not start with "en" (citeproc-js reads its first two letters) leaves it as it is written.
+ * A compiled style passes a variable's item's `language`, else the language of the locale it
+ * formats in.
+ *
  * @param {string} str - Input string (may contain nocase spans)
  * @param {string} textCase - CSL text-case value
+ * @param {string} [lang] - the language of the text, for title case
  * @returns {string}
  */
-export function applyTextCase(str, textCase) {
+export function applyTextCase(str, textCase, lang) {
   if (!str || !textCase) return str || ''
+  if (textCase === 'title' && lang && !/^en/i.test(lang)) return stripNocaseSpans(str)
   switch (textCase) {
     case 'lowercase': return withNocaseProtection(str, s => s.toLowerCase())
     case 'uppercase': return withNocaseProtection(str, s => s.toUpperCase())

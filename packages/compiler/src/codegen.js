@@ -93,6 +93,14 @@ export function generate(ast, locale, options = {}) {
     body.push('')
   }
 
+  // A variable's title case, for an English item (see generateTextElement)
+  if (ctx.reach.title) {
+    body.push(`function _title(v, item, ctx) {
+  return applyTextCase(v, 'title', item.language || ctx._L.lang)
+}`)
+    body.push('')
+  }
+
   const lines = []
 
   // The style's notice, from its <info>: CSL styles are CC BY-SA, which asks for it to travel
@@ -823,8 +831,14 @@ function generateTextElement(node, ctx, indent) {
   const code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = ${valueExpr}`
   let expr = v
 
-  // Apply text-case (applyTextCase handles nocase span protection + stripping)
-  if (node.textCase) {
+  // Apply text-case (applyTextCase handles nocase span protection + stripping). A variable's title
+  // case is for an English item only (CSL 1.0.2): its language, else that of the locale it is
+  // formatted in, the style's default or the one passed.
+  // ⛔ Every item was title-cased: a German one, "Syntax Und Stilistik" for "Syntax und Stilistik"
+  if (node.textCase === 'title' && node.variable) {
+    ctx.reach.title = true
+    expr = `_title(${expr}, item, ctx)`
+  } else if (node.textCase) {
     expr = applyTextCase(expr, node.textCase)
   } else if (node.variable) {
     // No text-case but variable may contain nocase spans — strip them
