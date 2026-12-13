@@ -203,6 +203,27 @@ describe('formatNames', () => {
     })).toBe('John Smith et al.')
   })
 
+  // The delimiter follows an inverted name only (CSL): with name-as-sort-order="first", "Doe, J., S.
+  // Smith and T. Williams". An institution's name is not inverted. ⛔ After any name, with three
+  // or more names or before "et al.", and after an institution's
+  it('after-inverted-name puts the delimiter after an inverted name only', () => {
+    const doe = { family: 'Doe', given: 'John' }
+    const roe = { family: 'Roe', given: 'Jane' }
+    const poe = { family: 'Poe', given: 'Bob' }
+    const opts = { and: 'text', delimiter: ', ', delimiterPrecedesLast: 'after-inverted-name', delimiterPrecedesEtAl: 'after-inverted-name' }
+    const first = { ...opts, nameAsSortOrder: 'first' }
+    const all = { ...opts, nameAsSortOrder: 'all' }
+    expect(formatNames([doe, roe], first)).toBe('Doe, John, and Jane Roe')
+    expect(formatNames([doe, roe, poe], first)).toBe('Doe, John, Jane Roe and Bob Poe')
+    expect(formatNames([doe, roe, poe], all)).toBe('Doe, John, Roe, Jane, and Poe, Bob')
+    expect(formatNames([doe, roe, poe], opts)).toBe('John Doe, Jane Roe and Bob Poe')
+    expect(formatNames([doe, roe, poe, doe], { ...first, etAlMin: 4, etAlUseFirst: 2 })).toBe('Doe, John, Jane Roe et al.')
+    expect(formatNames([doe, roe, poe, doe], { ...all, etAlMin: 4, etAlUseFirst: 2 })).toBe('Doe, John, Roe, Jane, et al.')
+    expect(formatNames([{ literal: 'Acme Inc' }, { literal: 'Beta Corp' }], all)).toBe('Acme Inc and Beta Corp')
+    expect(formatNames([doe, { literal: 'Beta Corp' }], all)).toBe('Doe, John, and Beta Corp')
+    expect(formatNames([{ family: '王', given: '小明' }, roe], all)).toBe('王小明 and Roe, Jane')
+  })
+
   // ── name-part formatting ────────────────────────────────────────────────
 
   it('applies name-part text-case="uppercase" to family names', () => {

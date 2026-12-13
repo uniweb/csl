@@ -84,7 +84,10 @@ export function formatNames(names, config = {}) {
   // Disambiguation config (set by registry for name disambiguation)
   const disambig = config._disambig
 
-  // Format individual names
+  // Format individual names, and note which are inverted by name-as-sort-order, for
+  // after-inverted-name: a person's, in a script whose names put the given name first, in the long
+  // form. Not an institution's (citeproc-js: "Acme Inc and Beta Corp")
+  const inverted = []
   let formatted = displayNames.map((name, i) => {
     // Determine effective form/initialize for this name position
     let nameForm = form
@@ -107,6 +110,8 @@ export function formatNames(names, config = {}) {
       }
     }
 
+    inverted[i] = nameForm !== 'short' && !name.literal && GIVEN_FIRST.test(name.family || '') &&
+      (nameAsSortOrder === 'all' || (nameAsSortOrder === 'first' && i === 0))
     return formatSingleName(name, {
       form: nameForm,
       initialize: nameInit,
@@ -151,7 +156,7 @@ export function formatNames(names, config = {}) {
     let useDelim
     if (dpea === 'always') useDelim = true
     else if (dpea === 'never') useDelim = false
-    else if (dpea === 'after-inverted-name') useDelim = !!nameAsSortOrder
+    else if (dpea === 'after-inverted-name') useDelim = inverted[formatted.length - 1]
     else useDelim = formatted.length > 1 // contextual
     // The term takes the <et-al> element's formatting: IEEE's "<i>et al.</i>"
     return joined + (useDelim ? delimiter : ' ') + applyNamePartFormatting(etAlTerm, config.etAlFormat)
@@ -164,20 +169,15 @@ export function formatNames(names, config = {}) {
     return formatted.join(delimiter)
   }
 
-  if (formatted.length === 2) {
-    // Two names: "A & B" or "A, & B"
-    const useDelim = delimiterPrecedesLast === 'always' ||
-      (delimiterPrecedesLast === 'after-inverted-name' && nameAsSortOrder)
-    const sep = useDelim ? delimiter + andStr + ' ' : ' ' + andStr + ' '
-    return formatted[0] + sep + formatted[1]
-  }
-
-  // Three or more names
+  // The delimiter before the last name, with "and" (CSL): after-inverted-name puts it after an
+  // inverted name only, as CSL says: "Doe, J., and T. Williams", "Doe, J., S. Smith and T.
+  // Williams" with name-as-sort-order="first". ⛔ For three names or more, after any name; for two,
+  // after an institution's
   const init = formatted.slice(0, -1)
   const last = formatted[formatted.length - 1]
 
   const useDelimBeforeLast = delimiterPrecedesLast === 'always' ||
-    delimiterPrecedesLast === 'after-inverted-name' ||
+    (delimiterPrecedesLast === 'after-inverted-name' && inverted[formatted.length - 2]) ||
     (delimiterPrecedesLast === 'contextual' && formatted.length > 2)
 
   const sep = useDelimBeforeLast ? delimiter + andStr + ' ' : ' ' + andStr + ' '
