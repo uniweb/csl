@@ -165,10 +165,12 @@ export function getTerm(L, key, plural) {
 
 /**
  * A `<label>`'s term for a variable's value, plural as CSL's contextual plural says: a list of more
- * than one name, a value with a range or a list in it ("1-4", "2, 5"), or a count over 1, the
- * number of pages or of volumes ("650 pages", "1 volume"). A number alone is one: "vol. 2", "p. 5".
- * Nothing when the variable is empty. ⛔ A number was plural but 1 ("vols. 2"), and a count written
- * as text one ("650 p.")
+ * than one name, more than one number in a range or a list ("1-4", "i-ix", "2, 5", "2; 5", "2 & 5",
+ * "213 and 235", and with the locale's "and", French "213 et 235"), or a count over 1, the number of
+ * pages or of volumes ("650 pages", "1 volume"). A number alone is one: "vol. 2", "p. 5"; so is one
+ * with an escaped hyphen, which is no range ("327\-30"), and words joined ("Michaelson-Morely"), as
+ * citeproc-js reads them. Nothing when the variable is empty. ⛔ A number was plural but 1 ("vols.
+ * 2"), a count written as text one ("650 p."), "213 and 235" one, and any hyphen more than one
  *
  * @param {object} L - a resolved locale
  * @param {string} key - "name" or "name:form"
@@ -180,9 +182,18 @@ export function labelTerm(L, key, value) {
   const plural = /^number-of-/.test(key)
     ? parseInt(value, 10) > 1
     : typeof value === 'string'
-      ? /[-,&]/.test(value) || /\d+\s*[-\u2013]\s*\d+/.test(value)
+      ? listed(L, value.replace(/\\-/g, ''))
       : Array.isArray(value) && value.length > 1
   return getTerm(L, key, plural)
+}
+
+// A value of more than one number: parts apart by a range's or a list's joiner, one of them a
+// number, with a digit in it or a roman numeral. Words joined are one: "Michaelson-Morely"
+function listed(L, value) {
+  const and = getTerm(L, 'and')
+  const words = and && and !== 'and' ? 'and|' + and.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : 'and'
+  const parts = value.split(new RegExp(`\\s*[-\\u2013,;&]\\s*|\\s+(?:${words})\\s+`, 'i'))
+  return parts.length > 1 && parts.some((part) => /\d|^[ivxlcdm]+$/i.test(part))
 }
 
 function formFallback(t, key) {

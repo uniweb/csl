@@ -189,7 +189,7 @@ Compiled styles read every locale-dependent value — terms, ordinals, month nam
 
 - **`localize(pack, base, own?)`** — Resolve a locale pack with CSL 1.0.2's locale fallback: `base` (the en-US data a style carries), then the pack, then the style's own `<locale>` layers by `xml:lang` (`''`, the language, the dialect). Returns `null`, with a console warning the first time, for a pack whose `version` isn't `LOCALE_FORMAT`.
 - **`getTerm(locale, key, plural?)`** — A term's text: `getTerm(fr, 'editor:short', true)`. A form the locale lacks falls back as CSL says (verb-short → verb → long, symbol → short → long).
-- **`labelTerm(locale, key, value)`** — A `<label>`'s term for a variable's value, plural as CSL's contextual plural says (`'1-4'`, two names, a number of pages or of volumes over 1; a number alone is one, `vol. 2`); empty for an empty value.
+- **`labelTerm(locale, key, value)`** — A `<label>`'s term for a variable's value, plural as CSL's contextual plural says: more than one number (`'1-4'`, `'2, 5'`, `'213 and 235'`, and with the locale's "and", French `'213 et 235'`), two names, a number of pages or of volumes over 1. A number alone is one (`vol. 2`), and so are words joined (`'Michaelson-Morely'`) and an escaped hyphen (`'327\-30'`). Empty for an empty value.
 - **`formatOrdinal(locale, n, noun?, long?)`** — `"2nd"`, `"2ᵉ"`, `"2."`, or a long ordinal, in the gender of `noun` (`'edition'` is feminine in French: `"1ʳᵉ"`).
 - **`dayOrdinal(locale, day, month?)`** — A day as an ordinal, with the month's gender and `limit-day-ordinals-to-day-1` (French `"1ᵉʳ"`, `"2"`).
 - **`dateConfig(locale, spec)`** — The `formatDate` configuration for one of a style's `<date>` elements: a localized date takes the locale's format.

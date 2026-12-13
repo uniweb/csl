@@ -99,7 +99,9 @@ export function renderFixture(style, fixture) {
       return c
     })).text).join('\n')
   }
-  return style.citation(input.map((item) => ({ item }))).text
+  // Every item, one to an id, the last with it, as citeproc-js's runner registers them
+  // (number_PlainHyphenOrEnDashAlwaysPlural has two ITEM-4s)
+  return style.citation([...new Map(input.map((item) => [item.id, item])).values()].map((item) => ({ item }))).text
 }
 
 /** Text as compared: citeproc-js's results have straight quotes where a style's locale has curly ones. */

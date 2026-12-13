@@ -985,7 +985,9 @@ function generateLabelElement(node, ctx, indent) {
   } else if (node.plural === 'never') {
     code = `${indent}const ${v} = _term(ctx, ${emptyCheck} ? '' : getTerm(ctx._L, ${termKey}))`
   } else {
-    // contextual: plural from the variable's value (core's labelTerm)
+    // contextual: plural from the variable's value (core's labelTerm), which reads the locale's
+    // "and" in it ("213 et 235")
+    ctx.reach.keys.add('and')
     code = `${indent}const ${v} = _term(ctx, labelTerm(ctx._L, ${termKey}, ${accessor}))`
   }
 

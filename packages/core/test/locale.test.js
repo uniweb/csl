@@ -136,6 +136,25 @@ describe('labelTerm', () => {
     expect(labelTerm(L, 'editor:short', [])).toBe('')
     expect(labelTerm(L, 'page:short', '')).toBe('')
   })
+
+  it('takes the plural for more than one number, joined by "and" or the locale\'s "and" too', () => {
+    const L = localize({ version: 1, lang: 'en-US', terms: { page: { single: 'page', multiple: 'pages' } } }, EN)
+    const fr = localize({ version: 1, lang: 'fr-FR', terms: { and: 'et', page: { single: 'page', multiple: 'pages' } } }, EN)
+    // ⛔ "page 213 and 235", French "page 213 et 235"
+    expect(labelTerm(L, 'page', '213 and 235')).toBe('pages')
+    expect(labelTerm(fr, 'page', '213 et 235')).toBe('pages')
+    expect(labelTerm(fr, 'page', '213 and 235')).toBe('pages')
+    expect(labelTerm(L, 'page', '213 et 235')).toBe('page')
+    expect(labelTerm(L, 'page', '2; 5')).toBe('pages')
+    expect(labelTerm(L, 'page', 'i-ix')).toBe('pages')
+    expect(labelTerm(L, 'page', '3-B')).toBe('pages')
+    // Words joined are one, and so is an escaped hyphen, as citeproc-js reads them. ⛔ "pages
+    // Michaelson-Morely", "pages 327\-30"
+    expect(labelTerm(L, 'page', 'Michaelson-Morely')).toBe('page')
+    expect(labelTerm(L, 'page', 'Smith and Jones')).toBe('page')
+    expect(labelTerm(L, 'page', '327\\-30')).toBe('page')
+    expect(labelTerm(L, 'page', '5 ff.')).toBe('page')
+  })
 })
 
 describe('mergeLayers', () => {
