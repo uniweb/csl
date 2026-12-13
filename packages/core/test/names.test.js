@@ -152,6 +152,18 @@ describe('formatNames', () => {
     expect(result).toBe('J. Smith, et al.')
   })
 
+  // An "and" term that starts with neither a letter nor "&" is joined as it is written, as
+  // citeproc-js joins it: szociologiai-szemle's en dash, ABNT's "; ". ⛔ "Doe – Roe", "Lee–Kim–– Park"
+  // and "Doe ; Roe"
+  it('joins an "and" term of punctuation as it is written', () => {
+    const two = [{ family: 'Doe' }, { family: 'Roe' }]
+    const three = [{ family: 'Lee' }, { family: 'Kim' }, { family: 'Park' }]
+    const dash = { form: 'short', and: 'text', andTerm: '\u2013', delimiter: '\u2013' }
+    expect(formatNames(two, dash)).toBe('Doe\u2013Roe')
+    expect(formatNames(three, dash)).toBe('Lee\u2013Kim\u2013Park')
+    expect(formatNames(two, { form: 'short', and: 'text', andTerm: '; ', delimiter: '; ' })).toBe('Doe; Roe')
+  })
+
   // The registry's disambiguation: each name's given name expanded a level, as CSL expands one,
   // the long form as the style has it and then the full given name; with a "-with-initials" rule,
   // the long form alone, in initials where the style has no initialize-with (citeproc-js). It

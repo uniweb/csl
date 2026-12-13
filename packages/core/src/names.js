@@ -218,8 +218,11 @@ function readName(name) {
 }
 
 // A term in a script that puts no spaces between words, Chinese or Japanese, has none around it
-// in a list of names: "张三和李四", "Ziggy Zither等", "田中ほか". ⛔ "张三 和 李四", "Ziggy Zither 等"
-const UNSPACED = /^[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/
+// in a list of names: "张三和李四", "Ziggy Zither等", "田中ほか". ⛔ "张三 和 李四", "Ziggy Zither 等".
+// Nor has one that starts with neither a letter nor "&", which is joined as it is written, as
+// citeproc-js joins it: szociologiai-szemle's en dash, "Lee–Kim–Park"; ABNT's "; ", "Smith; Jones".
+// ⛔ "Doe – Roe", "Lee–Kim–– Park", "Smith ; Jones"
+const UNSPACED = /^(?![\p{L}&])|^[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u
 
 /**
  * Subsequent-author-substitute (CSL), in the first names a bibliography entry renders. The registry
