@@ -71,14 +71,18 @@ const TITLE_STOP_WORDS = new Set([
 const TITLE_PARTICLES = new Set(['de', "d'", 'd\u2019', 'van', 'von', 'v', 'vs'])
 
 /**
- * Convert text to title case, as CSL 1.0.2 defines it: in a lowercase or mixed-case string,
+ * Convert text to title case, as CSL 1.0.2 defines it for a lowercase or mixed-case string:
  * capitalize the first character of each lowercase word and keep the case of every word that has
- * capitals of its own (an acronym such as "AI", a name such as "iPhone" or "LLMs"); in an
- * all-caps string, capitalize each word and lowercase the rest. Stop words (articles,
- * prepositions, conjunctions) are lowercase unless they are the first or the last word, or
- * follow a colon, a question mark or an exclamation mark. Punctuation around a word ("AI:",
+ * capitals of its own (an acronym such as "AI", a name such as "iPhone" or "LLMs"). Stop words
+ * (articles, prepositions, conjunctions) are lowercase unless they are the first or the last word,
+ * or follow a colon, a question mark or an exclamation mark. Punctuation around a word ("AI:",
  * "(and") is not part of it. Text inside `<span class="nocase">` is kept as written and still
  * counts for first and last.
+ *
+ * A string in capitals throughout is left as written, as citeproc-js leaves it: "CMAJ",
+ * "PLOS ONE", "U.S.". CSL 1.0.2 lowercases all but the first letter of each of its words, which
+ * reads a title typed in capitals ("EFFECTS OF DIET") but turns a journal's acronym into a word
+ * ("Cmaj").
  *
  * The parts of a word joined by a hyphen, a dash or a slash are cased as words, as citeproc-js
  * cases them ("Self-Evaluation", "Out-of-Fashion", "Scientist\u2013Practitioner"); the first part of
@@ -96,7 +100,7 @@ export function titleCase(str) {
   const tags = []
   for (const seg of segments) if (!seg.protect) seg.text = seg.text.replace(MARKUP, (tag) => tags.push(tag) && '\uE030')
   const plainStr = segments.map((seg) => seg.text).join('')
-  // Detect all-caps across the full string (then its all-caps words are not acronyms)
+  // A string in capitals throughout is left as written: its words may all be acronyms ("PLOS ONE")
   const isAllCaps = plainStr === plainStr.toUpperCase() && /\p{L}/u.test(plainStr)
   const totalWords = segments.reduce((n, seg) => n + seg.text.split(/\s+/).filter((w) => w.trim()).length, 0)
 
@@ -156,11 +160,10 @@ function titleCaseWord(word, { first, last, afterPunct, isAllCaps }) {
 }
 
 function titleCasePart(part, { lead, last, isAllCaps }) {
-  if (!part || /^\p{Script=Greek}$/u.test(part)) return part
+  if (!part || isAllCaps || /^\p{Script=Greek}$/u.test(part)) return part
   const lower = part.toLowerCase()
   const particle = TITLE_PARTICLES.has(lower)
   const stop = (particle || TITLE_STOP_WORDS.has(lower)) && !lead && !last
-  if (isAllCaps) return stop ? lower : part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
   if (part === lower) return stop ? part : part.charAt(0).toUpperCase() + part.slice(1)
   // A word with capitals of its own keeps them, save a stop word capitalized mid-title ("And")
   if (stop && !particle && part === part.charAt(0) + part.slice(1).toLowerCase()) return lower

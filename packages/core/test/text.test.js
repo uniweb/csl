@@ -13,7 +13,23 @@ describe('titleCase', () => {
   })
 
   it('lowercases stop words (except first/last)', () => {
-    expect(titleCase('A STUDY OF THE EFFECTS')).toBe('A Study of the Effects')
+    expect(titleCase('a study of the effects')).toBe('A Study of the Effects')
+    expect(titleCase('A Study Of The Effects')).toBe('A Study of the Effects')
+  })
+
+  // CSL 1.0.2 lowercases all but each word's first letter of a string in capitals: citeproc-js
+  // keeps it, acronyms and all. ⛔ "Cmaj", "Plos One", "U.s."
+  it('leaves a string in capitals throughout as written, as citeproc-js does', () => {
+    expect(titleCase('CMAJ')).toBe('CMAJ')
+    expect(titleCase('PLOS ONE')).toBe('PLOS ONE')
+    expect(titleCase('U.S.')).toBe('U.S.')
+    expect(titleCase('EFFECTS OF A DIET ON SLEEP')).toBe('EFFECTS OF A DIET ON SLEEP')
+    expect(titleCase('BROWN V. BOARD OF EDUCATION')).toBe('BROWN V. BOARD OF EDUCATION')
+    expect(titleCase('SELF-EVALUATION IN THE ICU: A REVIEW')).toBe('SELF-EVALUATION IN THE ICU: A REVIEW')
+    expect(titleCase('<i>CMAJ</i>')).toBe('<i>CMAJ</i>')
+    expect(applyTextCase('\uE020container-title\uE021JAMA\uE022', 'title', 'en')).toBe('\uE020container-title\uE021JAMA\uE022')
+    // One lowercase letter, and the string is cased: its acronyms keep their capitals
+    expect(titleCase('NASA technical reports')).toBe('NASA Technical Reports')
   })
 
   it('always capitalizes first and last word', () => {
@@ -75,7 +91,6 @@ describe('titleCase', () => {
     expect(titleCase('Brown v. Board of Education')).toBe('Brown v. Board of Education')
     expect(titleCase('r v smith and man vs. machine')).toBe('R v Smith and Man vs. Machine')
     expect(titleCase('henry V and John V. Smith')).toBe('Henry V and John V. Smith')
-    expect(titleCase('BROWN V. BOARD OF EDUCATION')).toBe('Brown v. Board of Education')
     expect(titleCase('saline solution of β-carotine')).toBe('Saline Solution of β-Carotine')
   })
 

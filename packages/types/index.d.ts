@@ -611,7 +611,8 @@ export interface DateFormatConfig {
  *  text as written (CSL 1.0.2). */
 export declare function applyTextCase(str: string, textCase: string, lang?: string): string
 
-/** Title-case a string (nocase-aware) */
+/** Title-case a string (nocase-aware). A string in capitals throughout is left as written, as
+ *  citeproc-js leaves it ("CMAJ", "PLOS ONE"). */
 export declare function titleCase(str: string): string
 
 /** Sentence-case a string (nocase-aware, preserves acronyms) */

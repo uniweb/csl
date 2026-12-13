@@ -148,7 +148,7 @@ applyTextCase('Syntax und Stilistik', 'title', 'de')   // "Syntax und Stilistik"
 
 #### Individual transforms
 
-- **`titleCase(str)`** — Title case with stop-word handling, as CSL 1.0.2 and citeproc-js case it: each part of a hyphenated, dashed or slashed word is a word ("Self-Evaluation", "Out-of-Fashion"); a stop word after a colon, a question mark or an exclamation mark is capitalized; lowercase name particles (von, van, de) and a lone Greek letter ("β-Carotene") stay as written. Preserves acronyms, nocase spans and markup tags (`<i>`, `<sc>`).
+- **`titleCase(str)`** — Title case with stop-word handling, as CSL 1.0.2 and citeproc-js case it: each part of a hyphenated, dashed or slashed word is a word ("Self-Evaluation", "Out-of-Fashion"); a stop word after a colon, a question mark or an exclamation mark is capitalized; lowercase name particles (von, van, de) and a lone Greek letter ("β-Carotene") stay as written. Preserves acronyms, nocase spans and markup tags (`<i>`, `<sc>`). A string in capitals throughout is left as written, as citeproc-js leaves it ("CMAJ", "PLOS ONE", "U.S."): CSL 1.0.2 would lowercase all but the first letter of each word ("Cmaj").
 - **`sentenceCase(str)`** — Lowercase all but first word. Preserves all-caps acronyms (DNA, USA) in mixed-case input, with punctuation around them ("DNA,", "(ATP)").
 - **`capitalize(str)`** — Capitalize the first character.
 - **`stripNocaseSpans(str)`** — Remove `<span class="nocase">` tags without changing case. Used when a value passes through without any text-case transform.
