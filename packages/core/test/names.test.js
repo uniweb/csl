@@ -224,6 +224,19 @@ describe('formatNames', () => {
     expect(formatNames(four, { etAlMin: 3, etAlUseFirst: 1, etAlTerm: '외' })).toBe('Ziggy Zither 외')
   })
 
+  // As citeproc-js reads it, a given name's suffix after a comma, where the name has none: Zotero
+  // has no field for one. ⛔ "John, Jr. Doe", "Doe, J. J."
+  it('reads a suffix after a comma in the given name', () => {
+    const jr = [{ family: 'Doe', given: 'John, Jr.' }]
+    expect(formatNames(jr, {})).toBe('John Doe Jr.')
+    expect(formatNames(jr, { nameAsSortOrder: 'all', initializeWith: '. ' })).toBe('Doe, J., Jr.')
+    expect(formatNames([{ family: 'Doe', given: 'John,! Jr.' }], {})).toBe('John Doe, Jr.')
+    expect(formatNames([{ family: 'Doe', given: 'John Paul , III' }], {})).toBe('John Paul Doe III')
+    // Not where the name has a suffix, or is not to be parsed
+    expect(formatNames([{ family: 'Doe', given: 'John, III', suffix: 'IV' }], {})).toBe('John, III Doe IV')
+    expect(formatNames([{ family: 'Doe', given: 'John, Jr.', 'parse-names': false }], {})).toBe('John, Jr. Doe')
+  })
+
   // As citeproc-js reads it, a family name in double quotes is as written, without them.
   // ⛔ 'Dick "Van Dyke"'
   it('takes a family name in double quotes as written, without them', () => {

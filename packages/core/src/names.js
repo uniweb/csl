@@ -30,9 +30,7 @@
  */
 export function formatNames(names, config = {}) {
   if (!names || !names.length) return ''
-  // A family name in double quotes is taken as written, without them, as citeproc-js reads it (it
-  // parses no particles out of it): "Dick Van Dyke" for "\"Van Dyke\"". ⛔ The quotes printed
-  names = names.map((name) => (/^".+"$/.test(name.family) ? { ...name, family: name.family.slice(1, -1) } : name))
+  names = names.map(readName)
 
   const {
     and,
@@ -190,6 +188,20 @@ export function formatNames(names, config = {}) {
   const space = unspaced ? '' : ' '
   const sep = (useDelimBeforeLast ? delimiter : space) + andStr + space
   return init.join(delimiter) + sep + last
+}
+
+/**
+ * A name as citeproc-js reads it. A family name in double quotes is taken as written, without them:
+ * "Dick Van Dyke" for "\"Van Dyke\"". ⛔ The quotes printed. Else a given name's suffix after a
+ * comma, where the name has none (Zotero has no field for one): "John, Jr." is John, suffix "Jr.",
+ * and with ",!" a comma comes before it, "John Doe, Jr.". ⛔ "John, Jr. Doe", and with initials
+ * "Doe, J. J." for "Doe, J., Jr."
+ */
+function readName(name) {
+  if (/^".+"$/.test(name.family)) return { ...name, family: name.family.slice(1, -1) }
+  const parse = name['parse-names'] ?? true
+  const m = !name.suffix && parse && parse !== 'false' && /^(.*?)\s*,(!*)\s*(.*)$/.exec(name.given)
+  return m ? { ...name, given: m[1], suffix: m[3], 'comma-suffix': name['comma-suffix'] || m[2] === '!' } : name
 }
 
 // A term in a script that puts no spaces between words, Chinese or Japanese, has none around it
