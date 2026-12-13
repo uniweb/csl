@@ -57,10 +57,18 @@ export function parseFixture(text) {
  * A fixture's RESULT as text: citeproc-js's HTML wrappers and formatting tags dropped, its entities
  * decoded, one bibliography entry to a line.
  *
+ * An entry's display divs (CSL's display, and second-field-align's left margin and right-inline)
+ * are set as the text output sets them: a block, a left margin and an indent each on a line of its
+ * own, an indent's four spaces in, and a right-inline after the left margin, apart by a space.
+ *
  * @param {string} result
  */
 export function expectedText(result) {
   return result
+    .replace(/\s*<div class="csl-(block|left-margin|right-inline|indent)">\s*([\s\S]*?)\s*<\/div>\s*/g, (m, kind, body, at, s) => {
+      const afterMargin = kind === 'right-inline' && /<div class="csl-left-margin">(?:(?!<div)[\s\S])*<\/div>\s*$/.test(s.slice(0, at + m.indexOf('<')))
+      return (afterMargin ? '' : '\n') + (kind === 'indent' ? '\u0001' : '') + body + (kind === 'left-margin' ? ' ' : '\n')
+    })
     .replace(/<div class="csl-bib-body">\s*/g, '')
     .replace(/\s*<\/div>\s*$/g, '')
     .replace(/<div class="csl-entry">/g, '')
@@ -77,8 +85,8 @@ export function expectedText(result) {
     .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
     .replace(/\n+/g, '\n')
     .replace(/^\n|\n$/g, '')
-    .split('\n').map((l) => l.trim()).join('\n')
-    .trim()
+    .split('\n').map((l) => l.trim()).filter(Boolean).join('\n')
+    .replace(/\u0001/g, '    ')
 }
 
 /**
