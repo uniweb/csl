@@ -85,7 +85,7 @@ export function formatNames(names, config = {}) {
   const disambig = config._disambig
 
   // Format individual names
-  const formatted = displayNames.map((name, i) => {
+  let formatted = displayNames.map((name, i) => {
     // Determine effective form/initialize for this name position
     let nameForm = form
     let nameInit = initialize
@@ -119,6 +119,11 @@ export function formatNames(names, config = {}) {
       nameParts,
     })
   })
+
+  // The first names a bibliography entry renders: its subsequent-author-substitute (subsequentAuthor)
+  const shown = subsequentAuthor(config._sas, formatted, truncated)
+  if (typeof shown === 'string') return shown
+  formatted = shown
 
   // Join names with delimiters
   if (formatted.length === 0) return ''
@@ -171,6 +176,49 @@ export function formatNames(names, config = {}) {
 
   const sep = useDelimBeforeLast ? delimiter + andStr + ' ' : ' ' + andStr + ' '
   return init.join(delimiter) + sep + last
+}
+
+/**
+ * Subsequent-author-substitute (CSL), in the first names a bibliography entry renders. The registry
+ * renders the entries in order and gives each a record in ctx._sas: the substitute (`sub`), the
+ * rule, and what the entry before rendered (`prev`). The first <names> that renders takes it: this
+ * records its names for the entry after, and returns them with the substitute in place of those
+ * that match the entry before's, as the rule says (CSL 1.0.2):
+ *
+ *   complete-all   all match: the substitute, for the whole list with its "and" and its et-al
+ *   complete-each  all match: the substitute for each name
+ *   partial-each   the substitute for each name that matches, from the first up to one that does not
+ *   partial-first  the substitute for the first name, if it matches
+ *
+ * What a <substitute> rendered in place of the names, a title, is one name. With no record, once
+ * names have taken it, or with nothing rendered, what was rendered is returned as it is.
+ *
+ * @param {{ sub: string, rule?: string, prev?: { names: string[], etAl: boolean } | null } | undefined} sas
+ * @param {string[]|string} rendered - each name rendered, or what a <substitute> rendered
+ * @param {boolean} [etAl] - the names end in et-al
+ * @returns {string[]|string} the names, the substitute where it goes; the substitute alone for a
+ *   whole list (complete-all), and a string for a string
+ */
+export function subsequentAuthor(sas, rendered, etAl = false) {
+  const names = typeof rendered === 'string' ? [rendered] : rendered
+  if (!sas || sas.done || !names.join('')) return rendered
+  sas.done = true
+  sas.names = names
+  sas.etAl = etAl
+  const prev = sas.prev
+  let out = names
+  if (prev) {
+    let k = 0
+    while (k < names.length && names[k] === prev.names[k]) k++
+    const rule = sas.rule || 'complete-all'
+    if (rule === 'partial-each' || rule === 'partial-first') {
+      const n = rule === 'partial-first' ? Math.min(k, 1) : k
+      if (n) out = names.map((name, i) => (i < n ? sas.sub : name))
+    } else if (k === names.length && k === prev.names.length && etAl === prev.etAl) {
+      out = rule === 'complete-each' ? names.map(() => sas.sub) : sas.sub
+    }
+  }
+  return typeof rendered === 'string' && Array.isArray(out) ? out[0] : out
 }
 
 // A family name with a letter of a script that writes the given name first (Latin, Greek,

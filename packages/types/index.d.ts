@@ -220,6 +220,8 @@ export interface FormatContext {
   /** Internal: the citation keeps its cites in the order given, not its sort's (set by registry,
    *  which has sorted and grouped them) */
   _ordered?: boolean
+  /** Internal: a bibliography entry's subsequent-author-substitute (set by registry) */
+  _sas?: SubsequentAuthorContext
   /** Allow additional context properties */
   [key: string]: unknown
 }
@@ -253,6 +255,10 @@ export interface StyleMeta {
   // Registry-consumed settings (conditionally present based on the CSL style)
   /** Subsequent author substitute string (e.g. "———") */
   subsequentAuthorSubstitute?: string
+  /** Which names it replaces: all of them when all match the entry before's ('complete-all', the
+   *  default when absent), each of them then ('complete-each'), each that matches from the first
+   *  ('partial-each'), or the first ('partial-first') */
+  subsequentAuthorSubstituteRule?: 'complete-all' | 'complete-each' | 'partial-each' | 'partial-first'
   /** Whether the style uses year-suffix disambiguation (a, b, c) */
   disambiguateAddYearSuffix?: boolean
   /** Whether the style uses add-names disambiguation */
@@ -512,7 +518,32 @@ export interface NameFormatConfig {
   /** A name-part's formatting and affixes: "family" covers the non-dropping particle, "given" the dropping one */
   nameParts?: Array<{ name: string; textCase?: string; fontStyle?: string; fontWeight?: string; fontVariant?: string; textDecoration?: string; prefix?: string; suffix?: string }>
   _disambig?: DisambiguationContext
+  /** The first names a bibliography entry renders take its subsequent-author-substitute */
+  _sas?: SubsequentAuthorContext
 }
+
+/**
+ * A bibliography entry's subsequent-author-substitute, as the registry renders the entries in
+ * order: the substitute, its rule, and the names the entry before rendered. The first names the
+ * entry renders record theirs in it (`done`, `names`, `etAl`).
+ */
+export interface SubsequentAuthorContext {
+  sub: string
+  rule?: 'complete-all' | 'complete-each' | 'partial-each' | 'partial-first'
+  prev?: { names: string[]; etAl: boolean } | null
+  done?: boolean
+  names?: string[]
+  etAl?: boolean
+}
+
+/**
+ * Subsequent-author-substitute in the first names a bibliography entry renders, each name
+ * rendered or what a `<substitute>` rendered in their place: records them in `sas` for the entry
+ * after, and returns them with the substitute where the rule puts it (the substitute alone for a
+ * whole list, a string for a string). With no `sas`, once names have taken it, or with nothing
+ * rendered, returns what was rendered as it is.
+ */
+export declare function subsequentAuthor(sas: SubsequentAuthorContext | null | undefined, rendered: string[] | string, etAl?: boolean): string[] | string
 
 /**
  * Format a date according to CSL date configuration. `yearSuffix.s`, a cite's year suffix when its

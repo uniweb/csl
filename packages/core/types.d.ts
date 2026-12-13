@@ -1,5 +1,6 @@
 export {
   formatNames,
+  subsequentAuthor,
   formatDate,
   applyTextCase,
   titleCase,

@@ -189,26 +189,94 @@ describe('Registry with IEEE style (numeric)', () => {
   })
 })
 
+// The style renders the substitute in the first names an entry renders, as its rule says (CSL), as
+// citeproc-js renders it: the names' label and affixes stay, and the text and the HTML agree
 describe('subsequent-author-substitute', () => {
-  let style
+  const style = (attrs, layout) => compileStyle(`<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"><info><id/><title/><updated>2009-08-10T04:49:00+09:00</updated></info>
+<citation><layout><text value="x"/></layout></citation>
+<bibliography ${attrs}><layout>${layout}</layout></bibliography></style>`)
+  const bib = (s, items) => {
+    const reg = createRegistry(s)
+    reg.addItems(items)
+    return reg.getBibliography()
+  }
+  // The American Meteorological Society's names and year
+  const AMS = '<group delimiter=": "><group delimiter=", "><names variable="author"><name name-as-sort-order="first" initialize-with=". " and="text" delimiter=", " delimiter-precedes-last="always"/><label form="short" prefix=", "/><substitute><names variable="editor"/></substitute></names><date variable="issued"><date-part name="year"/></date></group><text variable="title"/></group>'
+  const ams = (rule) => style(`subsequent-author-substitute="——"${rule ? ` subsequent-author-substitute-rule="${rule}"` : ''}`, AMS)
+  const norman = { family: 'Norman', given: 'Donald A.' }
+  const lee = { family: 'Lee', given: 'Ann' }
+  const book = (id, title, year, names, role = 'author') => ({ id, type: 'book', title, [role]: names, issued: { 'date-parts': [[year]] } })
+  const works = () => [
+    book('n2004', 'Emotional design', 2004, [norman]),
+    book('n2013', 'The design of everyday things', 2013, [norman]),
+    book('nl1993', 'Things that make us smart', 1993, [norman, lee]),
+    book('nl1995', 'Turn signals', 1995, [norman, lee]),
+    book('ne2010', 'An edited book', 2010, [norman, lee], 'editor'),
+  ]
 
-  beforeAll(async () => {
-    const csl = readFileSync(join(fixturesDir, 'mla.csl'), 'utf-8')
-    style = await compileStyle(csl)
+  // ⛔ The registry cut the substitute into the text from the first family name to a period, the
+  // HTML apart: "——. A., 2013: The design of everyday things", "——. A., and A. Lee, eds., 2010: An
+  // edited book" (its HTML "Norman, D. A., and A. Lee, eds.")
+  it('replaces the names that match the entry before\'s, their label kept', async () => {
+    const entries = bib(await ams(), works())
+    expect(entries.map((e) => e.text)).toEqual([
+      'Norman, D. A., 2004: Emotional design',
+      '——, 2013: The design of everyday things',
+      'Norman, D. A., and A. Lee, 1993: Things that make us smart',
+      '——, 1995: Turn signals',
+      '——, eds., 2010: An edited book',
+    ])
+    expect(entries[1].html).toBe('<div class="csl-entry"><span class="csl-author">——</span>, <span class="csl-issued">2013</span>: <span class="csl-title">The design of everyday things</span></div>')
+    expect(entries[4].html).toBe('<div class="csl-entry"><span class="csl-editor">——, eds.</span>, <span class="csl-issued">2010</span>: <span class="csl-title">An edited book</span></div>')
   })
 
-  it('replaces repeated author with substitute string', () => {
-    const reg = createRegistry(style)
-    reg.addItems([smith2024, smith2024b, jones2023])
-    const bib = reg.getBibliography()
-    // MLA uses "———" (3 em-dashes) for repeated authors
-    // The second Smith entry should have the substitute
-    // Find entries in sort order (by author, then title)
-    const smithEntries = bib.filter(e => e.text.includes('Smith') || e.text.includes('\u2014'))
-    if (smithEntries.length >= 2) {
-      // Second entry by same author should have em-dashes
-      expect(smithEntries[1].text).toContain('\u2014')
-    }
+  // ⛔ Every rule was complete-all's
+  it('replaces each name, as its rule says', async () => {
+    const texts = async (rule) => bib(await ams(rule), works()).map((e) => e.text.replace(/: .*/, ''))
+    expect(await texts('complete-each')).toEqual(['Norman, D. A., 2004', '——, 2013', 'Norman, D. A., and A. Lee, 1993', '——, and ——, 1995', '——, and ——, eds., 2010'])
+    expect(await texts('partial-each')).toEqual(['Norman, D. A., 2004', '——, 2013', '——, and A. Lee, 1993', '——, and ——, 1995', '——, and ——, eds., 2010'])
+    expect(await texts('partial-first')).toEqual(['Norman, D. A., 2004', '——, 2013', '——, and A. Lee, 1993', '——, and A. Lee, 1995', '——, and A. Lee, eds., 2010'])
+  })
+
+  // What a <substitute> renders in place of the names takes the substitute too, and a substitute
+  // "" leaves nothing in their place, not the <substitute>. ⛔ Neither had one: "Book X (2001)",
+  // and with "", "Warren Smith (2003) Book Z"
+  it('replaces a title in place of the names, and leaves nothing for ""', async () => {
+    const layout = '<group delimiter=" "><names variable="author"><name/><substitute><text variable="title" font-style="italic"/></substitute></names><date variable="issued" prefix="(" suffix=")"><date-part name="year"/></date><text variable="title" font-style="italic"/></group>'
+    const items = () => [
+      book('x2000', 'Book X', 2000),
+      book('x2001', 'Book X', 2001),
+      book('s2002', 'Book Y', 2002, [{ family: 'Smith', given: 'Warren' }]),
+      book('s2003', 'Book Z', 2003, [{ family: 'Smith', given: 'Warren' }]),
+    ]
+    const dashes = bib(await style('subsequent-author-substitute="-----"', layout), items())
+    expect(dashes.map((e) => e.text)).toEqual(['Book X (2000)', '----- (2001)', 'Warren Smith (2002) Book Y', '----- (2003) Book Z'])
+    const none = bib(await style('subsequent-author-substitute=""', layout), items())
+    expect(none.map((e) => e.text)).toEqual(['Book X (2000)', '(2001)', 'Warren Smith (2002) Book Y', '(2003) Book Z'])
+    expect(none[3].html).toBe('<div class="csl-entry"><span class="csl-issued">(2003)</span> <span class="csl-title"><i>Book Z</i></span></div>')
+  })
+
+  // MLA: "———, editor." for the same person as editor (MLA Handbook), and names that end in "et
+  // al." match only names that do: citeproc-js has "Smith, John, editor." and "———." for "Smith,
+  // John, et al." after it. ⛔ "———. An Edited Book." (its HTML "Smith, John, editor"), and
+  // the HTML "<span class="csl-author">———</span> <span class="csl-title">", the period gone
+  it('MLA: an editor\'s label, and names with et al.', async () => {
+    const mla = await compileStyle(readFileSync(join(fixturesDir, 'mla.csl'), 'utf-8'))
+    const three = [{ family: 'Smith', given: 'John' }, { family: 'Jones', given: 'Ann' }, { family: 'Brown', given: 'Bo' }]
+    const entries = bib(mla, [
+      { id: 'm1', type: 'article-journal', title: 'First article', author: three, issued: { 'date-parts': [[2024]] }, 'container-title': 'Nature', volume: '1' },
+      { id: 'm2', type: 'article-journal', title: 'Second article', author: three, issued: { 'date-parts': [[2024]] }, 'container-title': 'Science', volume: '2' },
+      { ...book('m3', 'A book', 2020, [three[0]]), publisher: 'Press' },
+      { ...book('m4', 'An edited book', 2021, [three[0]], 'editor'), publisher: 'Press' },
+    ])
+    expect(entries.map((e) => e.text)).toEqual([
+      'Smith, John. A Book. Press, 2020.',
+      '———, editor. An Edited Book. Press, 2021.',
+      'Smith, John, et al. “First Article.” Nature, vol. 1, 2024.',
+      '———. “Second Article.” Science, vol. 2, 2024.',
+    ])
+    expect(entries[1].html).toBe('<div class="csl-entry"><span class="csl-editor">———, editor</span>. <span class="csl-title"><i>An Edited Book</i></span>. <span class="csl-publisher">Press</span>, <span class="csl-issued">2021</span>.</div>')
+    expect(entries[3].html).toBe('<div class="csl-entry"><span class="csl-author">———</span>. <span class="csl-title">“Second Article.”</span> <span class="csl-container-title"><i>Science</i></span>, vol. <span class="csl-volume">2</span>, <span class="csl-issued">2024</span>.</div>')
   })
 })
 

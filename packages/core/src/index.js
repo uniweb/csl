@@ -6,7 +6,7 @@
  * complex formatting logic here (~6-8KB shared).
  */
 
-export { formatNames } from './names.js'
+export { formatNames, subsequentAuthor } from './names.js'
 export { formatDate } from './dates.js'
 export { titleCase, sentenceCase, capitalize, applyTextCase, stripNocaseSpans } from './text.js'
 export { readMarkup } from './markup.js'

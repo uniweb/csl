@@ -122,6 +122,7 @@ function parseCitationOrBibliography(el, type) {
     layout: null,
     // Bibliography-specific
     subsequentAuthorSubstitute: attr(el, 'subsequent-author-substitute'),
+    subsequentAuthorSubstituteRule: attr(el, 'subsequent-author-substitute-rule'),
     secondFieldAlign: attr(el, 'second-field-align'),
     hangingIndent: attr(el, 'hanging-indent') === 'true',
     entrySpacing: attr(el, 'entry-spacing'),

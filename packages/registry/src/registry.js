@@ -592,17 +592,20 @@ export function createRegistry(style, options = {}) {
       items = [...items].sort((a, b) => style.bibliographySort(a, b, ctx))
     }
 
-    // Format each item
-    const entries = items.map(item => style.bibliography(item, ctx))
-
-    // Apply subsequent-author-substitute if configured
-    const subst = options.subsequentAuthorSubstitute ??
-      style.meta?.subsequentAuthorSubstitute ?? null
-    if (subst != null) {
-      applySubsequentAuthorSubstitute(entries, items, subst)
-    }
-
-    return entries
+    // Format each item. With a subsequent-author-substitute (CSL), in order: the first names each
+    // entry renders are set against the entry before's, by the style (core's subsequentAuthor).
+    // ⛔ The registry cut the substitute into the text and the HTML by the item's raw names, apart:
+    // AMS's "——. A., 2013:" for "——, 2013:", the HTML right; no rule but complete-all, no label kept
+    const sub = options.subsequentAuthorSubstitute ?? style.meta?.subsequentAuthorSubstitute ?? null
+    if (sub == null) return items.map(item => style.bibliography(item, ctx))
+    const rule = style.meta?.subsequentAuthorSubstituteRule
+    let prev = null
+    return items.map((item) => {
+      const sas = { sub, rule, prev }
+      const entry = style.bibliography(item, { ...ctx, _sas: sas })
+      prev = sas.done ? { names: sas.names, etAl: sas.etAl } : null
+      return entry
+    })
   }
 
   return {
@@ -668,78 +671,6 @@ function htmlToPlainText(html) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-}
-
-/**
- * Apply subsequent-author-substitute to formatted bibliography entries.
- */
-function applySubsequentAuthorSubstitute(entries, items, substitute) {
-  if (entries.length < 2) return
-
-  let prevAuthorKey = authorKey(items[0])
-
-  for (let i = 1; i < entries.length; i++) {
-    const key = authorKey(items[i])
-    if (key && key === prevAuthorKey) {
-      entries[i] = {
-        ...entries[i],
-        text: replaceAuthorInText(entries[i].text, items[i], substitute),
-        html: replaceAuthorInHtml(entries[i].html, items[i], substitute),
-      }
-    }
-    prevAuthorKey = key
-  }
-}
-
-/**
- * Generate a stable key for comparing authors across bibliography entries.
- */
-function authorKey(item) {
-  const names = item.author || item.editor || []
-  if (!names.length) return ''
-  return names.map(n => {
-    if (n.literal) return n.literal
-    return [n.family, n.given, n['non-dropping-particle'], n['dropping-particle']]
-      .filter(Boolean).join('|')
-  }).join(';')
-}
-
-/**
- * Replace the author portion in text output with the substitute string.
- */
-function replaceAuthorInText(text, item, substitute) {
-  const names = item.author || item.editor || []
-  if (!names.length) return text
-
-  const firstFamily = names[0].literal || names[0].family || ''
-  if (!firstFamily) return text
-
-  const idx = text.indexOf(firstFamily)
-  if (idx < 0) return text
-
-  const afterAuthor = text.indexOf('. (', idx)
-  const afterAuthor2 = text.indexOf('. ', idx)
-  const endIdx = afterAuthor >= 0 ? afterAuthor : afterAuthor2 >= 0 ? afterAuthor2 : -1
-  if (endIdx < 0) return text
-
-  return substitute + text.slice(endIdx)
-}
-
-/**
- * Replace the author portion in HTML output with the substitute string.
- */
-function replaceAuthorInHtml(html, item, substitute) {
-  return html.replace(
-    /<span class="csl-author">.*?<\/span>/,
-    `<span class="csl-author">${escapeForHtml(substitute)}</span>`
-  )
-}
-
-function escapeForHtml(str) {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
 }
 
 // The collapse values that group an author-date citation's cites (CSL)

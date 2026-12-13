@@ -53,6 +53,28 @@ formatNames(
 
 **Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `initializeWithHyphen`, `nameAsSortOrder`, `sortSeparator`, `demoteNonDroppingParticle`, `nameParts`, `form`, `sortKey` (the names as a sort key, each one's parts apart: see [Sorting](#sorting)).
 
+#### `subsequentAuthor(sas, rendered, etAl?)`
+
+A bibliography's subsequent-author-substitute ("———" for names the entry before has too), in the first names an entry renders. `@citestyle/registry` renders the entries in order and gives each a record, `{ sub, rule, prev }`; the first names that render, each name as rendered or what a `<substitute>` rendered in their place (a title, as one name), are recorded in it for the entry after and returned with the substitute where the style's rule puts it:
+
+| Rule | Names that match the entry before's | Example |
+|---|---|---|
+| `complete-all` (default) | all, and both or neither end in "et al.": the substitute for the whole list | "Norman, D. A." after "Norman, D. A." → "——" |
+| `complete-each` | all: the substitute for each name | "Norman, D. A., and A. Lee" after the same → "——, and ——" |
+| `partial-each` | the substitute for each, from the first to one that does not | "Norman, D. A., and A. Lee" after "Norman, D. A." → "——, and A. Lee" |
+| `partial-first` | the substitute for the first | "Norman, D. A., and A. Lee" after the same → "——, and A. Lee" |
+
+The names' label and affixes stay ("——, eds."). `formatNames` takes the record as `config._sas`; a compiled style passes it from `ctx._sas`.
+
+```javascript
+import { subsequentAuthor } from '@citestyle/core'
+
+const first = { sub: '——', prev: null }
+subsequentAuthor(first, ['Norman, D. A.'])           // → ['Norman, D. A.']
+const second = { sub: '——', rule: 'partial-each', prev: { names: first.names, etAl: first.etAl } }
+subsequentAuthor(second, ['Norman, D. A.', 'A. Lee']) // → ['——', 'A. Lee']
+```
+
 ### Date formatting
 
 #### `formatDate(date, config?, yearSuffix?)`

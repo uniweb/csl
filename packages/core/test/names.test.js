@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatNames } from '../src/names.js'
+import { formatNames, subsequentAuthor } from '../src/names.js'
 
 describe('formatNames', () => {
   it('returns empty string for null/empty input', () => {
@@ -400,5 +400,57 @@ describe('a name list as a sort key', () => {
   // given name: so citeproc-js sorts them, "The Lancet" under T and "Madonna" under M
   it('sorts a literal name as written and a name with only a given name by it', () => {
     expect(formatNames([{ literal: 'The Lancet' }, { given: 'Madonna' }], { sortKey: true })).toBe('The Lancet||||Madonna|||')
+  })
+})
+
+// The first names each bibliography entry renders, in order, as the registry gives them a record
+describe('subsequentAuthor', () => {
+  const run = (rule, entries) => {
+    let prev = null
+    return entries.map(([names, etAl]) => {
+      const sas = { sub: '—', rule, prev }
+      const out = subsequentAuthor(sas, names, etAl)
+      prev = { names: sas.names, etAl: sas.etAl }
+      return out
+    })
+  }
+  const entries = [[['A', 'B']], [['A', 'B']], [['A', 'C']], [['A']], [['B']]]
+
+  it('replaces the whole list when all its names match (complete-all, the default)', () => {
+    expect(run(undefined, entries)).toEqual([['A', 'B'], '—', ['A', 'C'], ['A'], ['B']])
+  })
+
+  it('replaces each name when all match (complete-each)', () => {
+    expect(run('complete-each', entries)).toEqual([['A', 'B'], ['—', '—'], ['A', 'C'], ['A'], ['B']])
+  })
+
+  it('replaces each name that matches, from the first (partial-each), or the first (partial-first)', () => {
+    expect(run('partial-each', entries)).toEqual([['A', 'B'], ['—', '—'], ['—', 'C'], ['—'], ['B']])
+    expect(run('partial-first', entries)).toEqual([['A', 'B'], ['—', 'B'], ['—', 'C'], ['—'], ['B']])
+  })
+
+  // "A, et al." is not "A": the same names rendered, and both or neither with et al.
+  it('matches names that end in et al. with names that do', () => {
+    expect(run(undefined, [[['A']], [['A'], true], [['A'], true]])).toEqual([['A'], ['A'], '—'])
+  })
+
+  // What a <substitute> rendered, a title, is one name
+  it('takes a string as one name', () => {
+    expect(run(undefined, [['Book X'], ['Book X'], [['Book X']]])).toEqual(['Book X', '—', '—'])
+    expect(run('partial-each', [['Book X'], ['Book X']])).toEqual(['Book X', '—'])
+  })
+
+  // Once, in the first names that render
+  it('records the names for the entry after, once', () => {
+    const sas = { sub: '—', prev: { names: ['C'], etAl: false } }
+    expect(subsequentAuthor(sas, [])).toEqual([])
+    expect(subsequentAuthor(sas, '')).toBe('')
+    expect(subsequentAuthor(sas, [''])).toEqual([''])
+    expect(sas.done).toBe(undefined)
+    subsequentAuthor(sas, ['A', 'B'], true)
+    expect(sas).toEqual({ sub: '—', prev: { names: ['C'], etAl: false }, done: true, names: ['A', 'B'], etAl: true })
+    expect(subsequentAuthor(sas, ['C'])).toEqual(['C'])
+    expect(sas.names).toEqual(['A', 'B'])
+    expect(subsequentAuthor(undefined, ['C'])).toEqual(['C'])
   })
 })
