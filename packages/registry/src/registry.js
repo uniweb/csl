@@ -422,10 +422,13 @@ export function createRegistry(style, options = {}) {
   }
 
   /**
-   * Render a single item's citation, applying any current disambiguation state.
+   * Render a single item's citation, applying any current disambiguation state, to tell it from
+   * others. Its accessed date tells it from none, as citeproc-js reads cites: two works of John
+   * Doe's with no date cite as "Doe n.d.-a" and "Doe n.d.-b", whenever each was accessed.
+   * ⛔ Their accessed dates told them apart, and they had no suffix
    */
   function renderCiteSingle(id) {
-    const item = itemsById.get(id)
+    const item = { ...itemsById.get(id), accessed: undefined }
     const disambig = disambigState.get(id)
     const cite = disambig ? { item, _disambig: disambig } : { item }
     return style.citation([cite], withLocale()).text

@@ -444,6 +444,28 @@ describe('year-suffix disambiguation', () => {
     ])
   })
 
+  // An accessed date tells no cites apart, as citeproc-js reads them: a reader finds the work in the
+  // bibliography by its author and date. ⛔ No suffixes, the accessed dates telling the cites apart
+  it('gives suffixes to cites that differ in their accessed dates only', async () => {
+    const accessedStyle = await compileStyle(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Accessed</title><id>accessed</id></info>
+  <citation disambiguate-add-year-suffix="true">
+    <layout prefix="(" suffix=")" delimiter="; ">
+      <group delimiter=" ">
+        <names variable="author"><name form="short"/></names>
+        <group><text term="no date" form="short"/><text variable="year-suffix" prefix="-"/></group>
+        <date variable="accessed" form="text" prefix="[" suffix="]"/>
+      </group>
+    </layout>
+  </citation>
+</style>`)
+    const page = (id, year) => ({ id, type: 'webpage', title: 'Page', author: [{ family: 'Doe', given: 'John' }], accessed: { 'date-parts': [[year, 6, 1]] } })
+    const reg = createRegistry(accessedStyle)
+    reg.addItems([page('acc-1', 1965), page('acc-2', 2065)])
+    expect(reg.cite([{ id: 'acc-1' }, { id: 'acc-2' }]).text).toBe('(Doe n.d.-a [June 1, 1965]; Doe n.d.-b [June 1, 2065])')
+  })
+
   // CSL: after "z", "aa", "ab", ... ⛔ "{" and "|" came after "z"
   it('goes on with "aa" after "z"', () => {
     const items = Array.from({ length: 28 }, (_, i) => ({ id: `yz-${i}`, type: 'book', title: `Work ${String(i).padStart(2, '0')}`, author: [{ family: 'Smith', given: 'Jane' }], issued: { 'date-parts': [[2020]] } }))
