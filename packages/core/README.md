@@ -222,6 +222,18 @@ dateSortKey({ 'date-parts': [[2000, 12]] })            // "120001200"
 dateSortKey({ 'date-parts': [[2020, 3, 5]] }, ['year']) // "120200000"
 ```
 
+### Citation labels
+
+#### `citationLabel(item)`
+
+An item's citation label (CSL's `citation-label` variable), for one whose data has none, as citeproc-js makes it: letters of its first names' family names, without a particle or an article before them, and the last two digits of its year. One name gives four letters, two names two each, three names two, one and one, four or more one each of the first four. An item with no names takes four letters of its title. A compiled style renders the item's own label where it has one, else this, and puts the item's year suffix after it: DIN 1505-2 alphanumeric's `[Smit20a]`.
+
+```javascript
+citationLabel({ author: [{ family: 'Smith' }], issued: { 'date-parts': [[2020]] } })                       // "Smit20"
+citationLabel({ author: [{ family: 'Smith' }, { family: 'Jones' }], issued: { 'date-parts': [[2020]] } })  // "SmJo20"
+citationLabel({ author: [{ family: 'van der Vlist' }], issued: { 'date-parts': [[2002]] } })              // "Vlis02"
+```
+
 ### HTML output
 
 #### `toHtml(str)`

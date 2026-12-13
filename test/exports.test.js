@@ -17,6 +17,7 @@ describe('@citestyle/core exports', () => {
     expect(typeof core.readMarkup).toBe('function')
     expect(typeof core.readQuotes).toBe('function')
     expect(typeof core.joinCites).toBe('function')
+    expect(typeof core.citationLabel).toBe('function')
     expect(typeof core.ordinal).toBe('function')
     expect(typeof core.longOrdinal).toBe('function')
     expect(typeof core.roman).toBe('function')
@@ -32,7 +33,7 @@ describe('@citestyle/core exports', () => {
     const expected = new Set([
       'formatNames', 'subsequentAuthor', 'formatDate', 'readDate',
       'titleCase', 'sentenceCase', 'capitalize', 'applyTextCase', 'stripNocaseSpans', 'readMarkup', 'readQuotes',
-      'joinCites',
+      'joinCites', 'citationLabel',
       'ordinal', 'longOrdinal', 'roman',
       'pageRange',
       'escapeHtml', 'stripFormatting', 'toHtml',

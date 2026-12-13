@@ -536,6 +536,31 @@ describe('the disambiguate condition', () => {
   })
 })
 
+describe('citation labels', () => {
+  // A citation label for an item whose data has none, as citeproc-js makes it, with the year suffix
+  // that tells two alike apart after it, in the cites and the bibliography, which sorts by it: DIN
+  // 1505-2 alphanumeric's way. An item's own label is kept. ⛔ None: "[]"
+  it('makes one where the item has none, its year suffix after it', async () => {
+    const style = await compileStyle(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Labels</title><id>labels</id></info>
+  <citation disambiguate-add-year-suffix="true">
+    <sort><key variable="citation-label"/></sort>
+    <layout prefix="[" suffix="]" delimiter="; "><text variable="citation-label"/></layout>
+  </citation>
+  <bibliography>
+    <sort><key variable="citation-label"/></sort>
+    <layout><text variable="citation-label" prefix="[" suffix="] "/><text variable="title"/></layout>
+  </bibliography>
+</style>`)
+    const book = (id, family, title, y, label) => ({ id, type: 'book', title, author: [{ family, given: 'Ann' }], issued: { 'date-parts': [[y]] }, ...(label ? { 'citation-label': label } : {}) })
+    const reg = createRegistry(style)
+    reg.addItems([book('cl-1', 'Smith', 'First', 2020), book('cl-2', 'Jones', 'Second', 2021), book('cl-3', 'Smith', 'Third', 2020), book('cl-4', 'Brown', 'Fourth', 2019, 'Own1')])
+    expect(reg.cite([{ id: 'cl-1' }, { id: 'cl-2' }, { id: 'cl-3' }, { id: 'cl-4' }]).text).toBe('[Jone21; Own1; Smit20a; Smit20b]')
+    expect(reg.getBibliography().map((e) => e.text)).toEqual(['[Jone21] Second', '[Own1] Fourth', '[Smit20a] First', '[Smit20b] Third'])
+  })
+})
+
 describe('year suffix after the year', () => {
   // Springer Basic adds year suffixes and renders no year-suffix variable: CSL puts the suffix after
   // the first year a date renders, in the cite and in the entry. As citeproc-js prints them.

@@ -11,6 +11,7 @@ export {
   readMarkup,
   readQuotes,
   joinCites,
+  citationLabel,
   ordinal,
   longOrdinal,
   roman,

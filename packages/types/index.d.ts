@@ -646,6 +646,14 @@ export declare function readQuotes(str: string): string
  */
 export declare function joinCites(rendered: string[], cites: Array<{ prefix?: string; suffix?: string; _delim?: string }>, delimiter: string): string
 
+/**
+ * An item's citation label, for one whose data has none (CSL's citation-label variable), as
+ * citeproc-js makes it: letters of its first names' family names and the last two digits of its
+ * year, "Smit20", "SmJo20" for two names, "SmJB20" for three, "SJBL20" for four or more; four
+ * letters of its title where it has no names. A compiled style puts the year suffix after it.
+ */
+export declare function citationLabel(item: CslItem): string
+
 /** Format a number as an ordinal (1st, 2nd, etc.) */
 export declare function ordinal(n: number, config?: { locale?: string; gender?: string; form?: string }): string
 
