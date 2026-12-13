@@ -918,6 +918,27 @@ describe('quotations', () => {
   })
 })
 
+describe('a type test', () => {
+  // The item has one of the types, whatever the match, as citeproc-js reads it (no item has two).
+  // ⛔ Under match="all" each type was a test of its own: ASA's <if type="book dataset"
+  // variable="version" match="all"> was never true, and a dataset's title went in quotes
+  it('is one test for all its types', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Type</title><id>type</id></info>
+  <citation><layout><choose><if type="book dataset" variable="version" match="all"><text value="yes"/></if><else><text value="no"/></else></choose></layout></citation>
+</style>`)
+    const test = (item) => s.citation([{ item }]).text
+    expect(test({ type: 'dataset', version: '2.1' })).toBe('yes')
+    expect(test({ type: 'book', version: '2' })).toBe('yes')
+    expect(test({ type: 'dataset' })).toBe('no')
+    expect(test({ type: 'report', version: '2' })).toBe('no')
+    const asa = await compileAndEval(readFileSync(join(fixturesDir, 'american-sociological-association.csl'), 'utf-8'))
+    const dataset = { type: 'dataset', title: 'Climate observations', author: [{ literal: 'World Health Organization' }], issued: { 'date-parts': [[2021]] }, publisher: 'Zenodo', version: '2.1' }
+    expect(asa.bibliography(dataset).text).toBe('World Health Organization. 2021. Climate observations: Version 2.1. Zenodo.')
+  })
+})
+
 describe('is-numeric', () => {
   // As CSL 1.0.2 has it: numbers alone, each with letters before or after it, apart by a comma, a
   // hyphen, an ampersand or a slash, with or without spaces. ⛔ Whatever began with a digit:

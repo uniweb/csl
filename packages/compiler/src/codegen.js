@@ -1086,7 +1086,11 @@ function generateConditionTest(cond, ctx) {
 
   for (const t of cond.tests) {
     if (t.test === 'type') {
-      for (const v of t.values) allChecks.push(`item.type === ${JSON.stringify(v)}`)
+      // The item has one of the types: one check, whatever the match, as citeproc-js reads it (no
+      // item has two types). ⛔ Under match="all" each type was one: ASA's <if type="book dataset"
+      // variable="version" match="all"> was never true, and a dataset's title went in quotes
+      const types = t.values.map((v) => `item.type === ${JSON.stringify(v)}`)
+      allChecks.push(types.length > 1 ? `(${types.join(' || ')})` : types[0])
     } else if (t.test === 'variable') {
       for (const v of t.values) {
         const acc = variableAccessor(v)
