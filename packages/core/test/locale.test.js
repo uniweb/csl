@@ -110,12 +110,27 @@ describe('localize: CSL 1.0.2 locale fallback', () => {
 })
 
 describe('labelTerm', () => {
-  it('takes the plural for a range, a list, several names or a number other than 1', () => {
-    const L = localize({ version: 1, lang: 'xx-XX', terms: { 'page:short': { single: 'p.', multiple: 'pp.' }, 'editor:short': { single: 'ed.', multiple: 'eds.' } } }, EN)
+  it('takes the plural for a range, a list, several names or a count over 1', () => {
+    const terms = {
+      'page:short': { single: 'p.', multiple: 'pp.' },
+      'volume:short': { single: 'vol.', multiple: 'vols.' },
+      'editor:short': { single: 'ed.', multiple: 'eds.' },
+      'number-of-pages:short': { single: 'p.', multiple: 'pp.' },
+      'number-of-volumes': { single: 'volume', multiple: 'volumes' },
+    }
+    const L = localize({ version: 1, lang: 'xx-XX', terms }, EN)
     expect(labelTerm(L, 'page:short', '42')).toBe('p.')
     expect(labelTerm(L, 'page:short', '42-45')).toBe('pp.')
     expect(labelTerm(L, 'page:short', '4, 9')).toBe('pp.')
-    expect(labelTerm(L, 'page:short', 2)).toBe('pp.')
+    // A number alone is one, as citeproc-js has it, and a count is plural over 1 (CSL's
+    // number-of-pages and number-of-volumes). ⛔ "pp. 2", "vols. 2", and "650 p." for "650"
+    expect(labelTerm(L, 'page:short', 2)).toBe('p.')
+    expect(labelTerm(L, 'volume:short', 2)).toBe('vol.')
+    expect(labelTerm(L, 'number-of-pages:short', '650')).toBe('pp.')
+    expect(labelTerm(L, 'number-of-pages:short', 650)).toBe('pp.')
+    expect(labelTerm(L, 'number-of-pages:short', '1')).toBe('p.')
+    expect(labelTerm(L, 'number-of-volumes', '3')).toBe('volumes')
+    expect(labelTerm(L, 'number-of-volumes', 1)).toBe('volume')
     expect(labelTerm(L, 'editor:short', [{ family: 'A' }])).toBe('ed.')
     expect(labelTerm(L, 'editor:short', [{ family: 'A' }, { family: 'B' }])).toBe('eds.')
     expect(labelTerm(L, 'editor:short', [])).toBe('')

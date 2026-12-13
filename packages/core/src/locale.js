@@ -165,8 +165,10 @@ export function getTerm(L, key, plural) {
 
 /**
  * A `<label>`'s term for a variable's value, plural as CSL's contextual plural says: a list of more
- * than one name, a number other than 1, or a value with a range or a list in it ("1-4", "2, 5").
- * Nothing when the variable is empty.
+ * than one name, a value with a range or a list in it ("1-4", "2, 5"), or a count over 1, the
+ * number of pages or of volumes ("650 pages", "1 volume"). A number alone is one: "vol. 2", "p. 5".
+ * Nothing when the variable is empty. ⛔ A number was plural but 1 ("vols. 2"), and a count written
+ * as text one ("650 p.")
  *
  * @param {object} L - a resolved locale
  * @param {string} key - "name" or "name:form"
@@ -175,9 +177,11 @@ export function getTerm(L, key, plural) {
  */
 export function labelTerm(L, key, value) {
   if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) return ''
-  const plural = typeof value === 'string'
-    ? /[-,&]/.test(value) || /\d+\s*[-\u2013]\s*\d+/.test(value)
-    : Array.isArray(value) ? value.length > 1 : Number(value) !== 1
+  const plural = /^number-of-/.test(key)
+    ? parseInt(value, 10) > 1
+    : typeof value === 'string'
+      ? /[-,&]/.test(value) || /\d+\s*[-\u2013]\s*\d+/.test(value)
+      : Array.isArray(value) && value.length > 1
   return getTerm(L, key, plural)
 }
 
