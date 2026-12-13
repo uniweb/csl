@@ -168,6 +168,8 @@ const registry = createRegistry(apa, { locale: fr }) // every entry and citation
 
 Terms, ordinals, month names, date formats, quotation marks (« » with French spacing) and punctuation-in-quote all come from the pack, with CSL's locale fallback: the style's own `<locale>` elements win over the pack, and the pack over en-US.
 
+The pack is the language of the page, not of the work: whether a style title-cases a work's titles is the item's `language` (CSL 1.0.2 title-cases English items only), else the style's own default locale. A French article that says `language: 'fr'` keeps its titles as written in MLA or Chicago, in every pack; an item with no `language` is cased in a French pack as in an English one.
+
 ### Compile a custom style
 
 ```bash

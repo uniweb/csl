@@ -46,10 +46,11 @@ describe('a registry in a locale', () => {
     const registry = createRegistry(mla, { locale: de })
     registry.addItems(clone(items))
     const texts = registry.getBibliography().map((e) => e.text)
-    // The items name no language, so they are in the locale's, German: MLA title-cases English only
-    // (CSL 1.0.2). ⛔ "The Art of Computer Programming", "„A Study“"
-    expect(texts[0]).toBe('Knuth, Donald. The art of computer programming. 3. Aufl., Addison-Wesley, 1997.')
-    expect(texts[1]).toContain('Smith, John, und Ann Jones. „A study“. Nature, Bd. 1, März 2024, S. 1–9.')
+    // The items name no language, so they are in the language of the style's default locale, which
+    // the registry's does not change: MLA title-cases them, as with no locale. ⛔ "The art of
+    // computer programming", "„A study“"
+    expect(texts[0]).toBe('Knuth, Donald. The Art of Computer Programming. 3. Aufl., Addison-Wesley, 1997.')
+    expect(texts[1]).toContain('Smith, John, und Ann Jones. „A Study“. Nature, Bd. 1, März 2024, S. 1–9.')
     expect(registry.cite([{ id: 'smith' }]).text).toBe('(Smith und Jones)')
   })
 

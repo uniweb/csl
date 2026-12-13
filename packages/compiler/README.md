@@ -104,6 +104,8 @@ items.sort((a, b) => apa.bibliographySort(a, b, { locale: fr })) // sort keys in
 
 The style resolves the pack once (CSL's locale fallback: its own `<locale>` elements over the pack, the pack over en-US) and keeps the result. Without `locale` it formats in its default locale, which `--locale` sets at compile time.
 
+Title case is for English items (CSL 1.0.2): the item's `language`, else the language of the style's default locale (`--locale`'s, if given), decides whether a title-cased variable or macro is cased. The pack passed as it formats does not.
+
 ### Locale files
 
 The compiler carries the official [CSL locale files](https://github.com/citation-style-language/locales) for every language, unchanged from the commit `locales/source.json` names: a style's default locale comes from them, and so do the packs of [`@citestyle/locales`](../locales). They are the work of the [CSL project](https://citationstyles.org/) and its translators, licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The compiler's own code is MIT-licensed; its `package.json` says `MIT AND CC-BY-SA-3.0`.

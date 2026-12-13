@@ -216,7 +216,9 @@ export interface FormattedCitation {
 
 /** Runtime format context passed to compiled style functions */
 export interface FormatContext {
-  /** A locale pack (from `@citestyle/locales`) to format in; the style's default locale when absent */
+  /** A locale pack (from `@citestyle/locales`) to format in; the style's default locale when absent.
+   *  It sets the terms, the dates and the quotes, not an item's language: whether a title is
+   *  title-cased is the item's `language`'s, else the style's default locale's. */
   locale?: LocalePack | null
   /** Section-level name options override (set by registry for citation vs bibliography) */
   _secOpts?: Record<string, unknown>
@@ -604,8 +606,9 @@ export interface DateFormatConfig {
   localized?: boolean
 }
 
-/** Apply text-case transform with nocase span protection. With `lang` (an item's language, or the
- *  locale's) that does not start with "en", title case leaves the text as written (CSL 1.0.2). */
+/** Apply text-case transform with nocase span protection. With `lang` (an item's language, else the
+ *  language of the style's default locale) that does not start with "en", title case leaves the
+ *  text as written (CSL 1.0.2). */
 export declare function applyTextCase(str: string, textCase: string, lang?: string): string
 
 /** Title-case a string (nocase-aware) */

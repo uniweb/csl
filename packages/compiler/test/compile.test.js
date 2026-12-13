@@ -805,7 +805,7 @@ describe('title case and an item\'s language', () => {
   const item = (language) => ({ type: 'book', title: 'Syntax und Stilistik', ...(language && { language }) })
 
   // A variable's title case is for an English item (CSL 1.0.2): its language, else the language of
-  // the locale it is formatted in. ⛔ "Syntax Und Stilistik" in each
+  // the style's default locale. ⛔ "Syntax Und Stilistik" in each
   it('title-cases a variable of an English item only', async () => {
     const english = await compileAndEval(style())
     expect(english.citation([{ item: item('de') }]).text).toBe('Syntax und Stilistik')
@@ -813,6 +813,33 @@ describe('title case and an item\'s language', () => {
     const german = await compileAndEval(style('de-DE'))
     expect(german.citation([{ item: item() }]).text).toBe('Syntax und Stilistik')
     expect(german.citation([{ item: item('en') }]).text).toBe('Syntax Und Stilistik')
+  })
+
+  // The locale passed as it formats sets terms, dates and quotes, not an item's language: a site in
+  // two languages formats one work in both. ⛔ An item with no language in the pack's: "Syntax und
+  // Stilistik" in a French pack, and "Syntax Und Stilistik" in an English one for a German style
+  it('decides by the style\'s default locale, not the locale passed', async () => {
+    const pack = (lang) => ({ version: 1, lang })
+    const english = await compileAndEval(style())
+    expect(english.citation([{ item: item() }], { locale: pack('fr-FR') }).text).toBe('Syntax Und Stilistik')
+    expect(english.citation([{ item: item('de') }], { locale: pack('en-US') }).text).toBe('Syntax und Stilistik')
+    const german = await compileAndEval(style('de-DE'))
+    expect(german.citation([{ item: item() }], { locale: pack('en-US') }).text).toBe('Syntax und Stilistik')
+    expect(german.citation([{ item: item('en') }], { locale: pack('fr-FR') }).text).toBe('Syntax Und Stilistik')
+  })
+
+  // What a macro renders is the item's too: a style that title-cases its titles through one.
+  // ⛔ "Syntax Und Stilistik" for a German item
+  it('title-cases what a macro renders for an English item only', async () => {
+    const macro = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Title Case Macro</title><id>title-case-macro</id></info>
+  <macro name="title"><text variable="title"/></macro>
+  <citation><layout><text macro="title" text-case="title"/></layout></citation>
+</style>`)
+    expect(macro.citation([{ item: item('de') }]).text).toBe('Syntax und Stilistik')
+    expect(macro.citation([{ item: item('en-GB') }]).text).toBe('Syntax Und Stilistik')
+    expect(macro.citation([{ item: item() }]).text).toBe('Syntax Und Stilistik')
   })
 })
 

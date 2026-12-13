@@ -131,7 +131,7 @@ All transforms respect `<span class="nocase">` protection in CSL-JSON values —
 
 #### `applyTextCase(str, textCase, lang?)`
 
-Unified entry point for all CSL text-case values. It cases what a compiled style's macro or group renders through its formatting tokens, and keeps each semantic span's class name as written (`<span class="csl-title">` under `uppercase`). Title case is for English only (CSL 1.0.2): given a `lang` that does not start with "en" (an item's `language`, or the language of the locale a style formats in), `'title'` leaves the text as written. A compiled style passes it for each variable it title-cases.
+Unified entry point for all CSL text-case values. It cases what a compiled style's macro or group renders through its formatting tokens, and keeps each semantic span's class name as written (`<span class="csl-title">` under `uppercase`). Title case is for English only (CSL 1.0.2): given a `lang` that does not start with "en", `'title'` leaves the text as written. A compiled style passes it for each variable and macro it title-cases: the item's `language`, else the language of the style's default locale (its `default-locale`, or the one it was compiled with). The locale pack passed as it formats sets terms, dates and quotes, and never decides whether an item's titles are recased.
 
 ```javascript
 import { applyTextCase } from '@citestyle/core'

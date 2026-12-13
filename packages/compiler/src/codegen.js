@@ -130,10 +130,10 @@ export function generate(ast, locale, options = {}) {
     body.push('')
   }
 
-  // A variable's title case, for an English item (see generateTextElement)
+  // A variable's or a macro's title case, for an English item (see generateTextElement)
   if (ctx.reach.title) {
-    body.push(`function _title(v, item, ctx) {
-  return applyTextCase(v, 'title', item.language || ctx._L.lang)
+    body.push(`function _title(v, item) {
+  return applyTextCase(v, 'title', item.language || DEF.lang)
 }`)
     body.push('')
   }
@@ -998,13 +998,16 @@ function generateTextElement(node, ctx, indent) {
   const code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = ${valueExpr}`
   let expr = v
 
-  // Apply text-case (applyTextCase handles nocase span protection + stripping). A variable's title
-  // case is for an English item only (CSL 1.0.2): its language, else that of the locale it is
-  // formatted in, the style's default or the one passed.
-  // ⛔ Every item was title-cased: a German one, "Syntax Und Stilistik" for "Syntax und Stilistik"
-  if (node.textCase === 'title' && node.variable) {
+  // Apply text-case (applyTextCase handles nocase span protection + stripping). A variable's or a
+  // macro's title case is for an English item only (CSL 1.0.2): its language, else the style's
+  // default locale's (DEF: its default-locale, or the locale it was compiled with). Not the locale
+  // passed as it formats, which sets terms, dates and quotes: a site in two languages formats one
+  // work with en-US and with fr-FR, and its titles are cased alike in both.
+  // ⛔ Every item was title-cased: a German one, "Syntax Und Stilistik" for "Syntax und Stilistik";
+  // then an item with no language was not, in a French pack: "The regulator and the city"
+  if (node.textCase === 'title' && (node.variable || node.macro)) {
     ctx.reach.title = true
-    expr = `_title(${expr}, item, ctx)`
+    expr = `_title(${expr}, item)`
   } else if (node.textCase) {
     expr = applyTextCase(expr, node.textCase)
   } else if (node.variable) {

@@ -37,6 +37,8 @@ registry.cite([{ id: 'knuth1997' }], { locale: de })
 
 Pass the pack object, not a language code. Import only the languages you use, and your bundler leaves out the rest. A call without `locale` formats in the style's default locale, resolved the same way.
 
+A pack sets the terms, the dates and the quotes, not the language of the work cited: a style title-cases a work's titles when the item's `language` is English (CSL 1.0.2), else when the style's own default locale is, in every pack alike.
+
 A language code alone works as CSL defines it: `@citestyle/locales/fr` is the pack of French's primary dialect, fr-FR.
 
 ## How a style reads a pack

@@ -54,9 +54,10 @@ const items = {
 // ranges a non-breaking hyphen (‑); "et al." in Spanish and "u. a." in German, a no-break
 // space. In US English a period goes inside the closing quote; in French, German and Spanish not.
 // APA's citation sorts its cites, by author: Norman before Smith. MLA's and Chicago's do not sort.
-// The items name no language, so they are in the pack's: MLA and Chicago title-case English only
-// (CSL 1.0.2), and their titles print as written in French, German and Spanish.
-// ⛔ "Neural Correlates of Consciousness" in every pack
+// The items name no language, so they are in the language of the style's default locale, English:
+// MLA and Chicago title-case them in every pack, as with none. A pack sets the terms, the dates and
+// the quotes, not an item's language. ⛔ "Neural correlates of consciousness" in French, German and
+// Spanish
 const EXPECTED = {
   'apa': {
     'none': {
@@ -97,24 +98,24 @@ const EXPECTED = {
       cite: '(Smith et al.; Norman et al.)',
     },
     'fr-FR': {
-      article: 'Smith, John Andrew, et al. «\u00a0Neural correlates of consciousness\u00a0». Nature Neuroscience, vol. 27, nᵒ 3, mars 2024, p. 45\u201167, https://doi.org/10.1038/nn.2024.',
-      book: 'Norman, Donald, et al. The design of everyday things. 2ᵉ éd., vol. 3, Basic Books, 2013.',
-      chapter: 'LeCun, Yann. «\u00a0Deep learning fundamentals\u00a0». Deep learning, édité par Ian Goodfellow et Yoshua Bengio, 1ʳᵉ éd., MIT Press, 2016, p. 145\u201189.',
-      webpage: 'Writer, Wendy. «\u00a0How to cite a web page\u00a0». Example Site, https://example.org/cite. Consulté le 1 février 2024.',
+      article: 'Smith, John Andrew, et al. «\u00a0Neural Correlates of Consciousness\u00a0». Nature Neuroscience, vol. 27, nᵒ 3, mars 2024, p. 45\u201167, https://doi.org/10.1038/nn.2024.',
+      book: 'Norman, Donald, et al. The Design of Everyday Things. 2ᵉ éd., vol. 3, Basic Books, 2013.',
+      chapter: 'LeCun, Yann. «\u00a0Deep Learning Fundamentals\u00a0». Deep Learning, édité par Ian Goodfellow et Yoshua Bengio, 1ʳᵉ éd., MIT Press, 2016, p. 145\u201189.',
+      webpage: 'Writer, Wendy. «\u00a0How to Cite a Web Page\u00a0». Example Site, https://example.org/cite. Consulté le 1 février 2024.',
       cite: '(Smith et al.; Norman et al.)',
     },
     'de-DE': {
-      article: 'Smith, John Andrew, u.\u00a0a. \u201eNeural correlates of consciousness\u201c. Nature Neuroscience, Bd. 27, Nr. 3, März 2024, S. 45\u201367, https://doi.org/10.1038/nn.2024.',
-      book: 'Norman, Donald, u.\u00a0a. The design of everyday things. 2. Aufl., Bd. 3, Basic Books, 2013.',
-      chapter: 'LeCun, Yann. \u201eDeep learning fundamentals\u201c. Deep learning, herausgegeben von Ian Goodfellow und Yoshua Bengio, 1. Aufl., MIT Press, 2016, S. 145\u201389.',
-      webpage: 'Writer, Wendy. \u201eHow to cite a web page\u201c. Example Site, https://example.org/cite. Zugegriffen 1. Februar 2024.',
+      article: 'Smith, John Andrew, u.\u00a0a. \u201eNeural Correlates of Consciousness\u201c. Nature Neuroscience, Bd. 27, Nr. 3, März 2024, S. 45\u201367, https://doi.org/10.1038/nn.2024.',
+      book: 'Norman, Donald, u.\u00a0a. The Design of Everyday Things. 2. Aufl., Bd. 3, Basic Books, 2013.',
+      chapter: 'LeCun, Yann. \u201eDeep Learning Fundamentals\u201c. Deep Learning, herausgegeben von Ian Goodfellow und Yoshua Bengio, 1. Aufl., MIT Press, 2016, S. 145\u201389.',
+      webpage: 'Writer, Wendy. \u201eHow to Cite a Web Page\u201c. Example Site, https://example.org/cite. Zugegriffen 1. Februar 2024.',
       cite: '(Smith u.\u00a0a.; Norman u.\u00a0a.)',
     },
     'es-ES': {
-      article: 'Smith, John Andrew, et\u00a0al. «Neural correlates of consciousness». Nature Neuroscience, vol. 27, n.º 3, marzo de 2024, pp. 45-67, https://doi.org/10.1038/nn.2024.',
-      book: 'Norman, Donald, et\u00a0al. The design of everyday things. 2.ª ed., vol. 3, Basic Books, 2013.',
-      chapter: 'LeCun, Yann. «Deep learning fundamentals». Deep learning, editado por Ian Goodfellow y Yoshua Bengio, 1.ª ed., MIT Press, 2016, pp. 145-89.',
-      webpage: 'Writer, Wendy. «How to cite a web page». Example Site, https://example.org/cite. Accedido 1 de febrero de 2024.',
+      article: 'Smith, John Andrew, et\u00a0al. «Neural Correlates of Consciousness». Nature Neuroscience, vol. 27, n.º 3, marzo de 2024, pp. 45-67, https://doi.org/10.1038/nn.2024.',
+      book: 'Norman, Donald, et\u00a0al. The Design of Everyday Things. 2.ª ed., vol. 3, Basic Books, 2013.',
+      chapter: 'LeCun, Yann. «Deep Learning Fundamentals». Deep Learning, editado por Ian Goodfellow y Yoshua Bengio, 1.ª ed., MIT Press, 2016, pp. 145-89.',
+      webpage: 'Writer, Wendy. «How to Cite a Web Page». Example Site, https://example.org/cite. Accedido 1 de febrero de 2024.',
       cite: '(Smith et\u00a0al.; Norman et\u00a0al.)',
     },
   },
@@ -127,24 +128,24 @@ const EXPECTED = {
       cite: '(Smith et al. 2024; Norman et al. 2013)',
     },
     'fr-FR': {
-      article: 'Smith, John Andrew, Barbara Carol Jones, et Charles Brown. 2024. «\u00a0Neural correlates of consciousness\u00a0». Nature Neuroscience 27 (3): 45\u201167. https://doi.org/10.1038/nn.2024.',
-      book: 'Norman, Donald, Stephen Draper, Clayton Lewis, et al. 2013. The design of everyday things. 2ᵉ éd. Vol. 3. Basic Books.',
-      chapter: 'LeCun, Yann. 2016. «\u00a0Deep learning fundamentals\u00a0». In Deep learning, 1ʳᵉ éd., édité par Ian Goodfellow et Yoshua Bengio. MIT Press.',
-      webpage: 'Writer, Wendy. s.\u00a0d. «\u00a0How to cite a web page\u00a0». Example Site. Consulté le 1 février 2024. https://example.org/cite.',
+      article: 'Smith, John Andrew, Barbara Carol Jones, et Charles Brown. 2024. «\u00a0Neural Correlates of Consciousness\u00a0». Nature Neuroscience 27 (3): 45\u201167. https://doi.org/10.1038/nn.2024.',
+      book: 'Norman, Donald, Stephen Draper, Clayton Lewis, et al. 2013. The Design of Everyday Things. 2ᵉ éd. Vol. 3. Basic Books.',
+      chapter: 'LeCun, Yann. 2016. «\u00a0Deep Learning Fundamentals\u00a0». In Deep Learning, 1ʳᵉ éd., édité par Ian Goodfellow et Yoshua Bengio. MIT Press.',
+      webpage: 'Writer, Wendy. s.\u00a0d. «\u00a0How to Cite a Web Page\u00a0». Example Site. Consulté le 1 février 2024. https://example.org/cite.',
       cite: '(Smith et al. 2024; Norman et al. 2013)',
     },
     'de-DE': {
-      article: 'Smith, John Andrew, Barbara Carol Jones, und Charles Brown. 2024. \u201eNeural correlates of consciousness\u201c. Nature Neuroscience 27 (3): 45\u201367. https://doi.org/10.1038/nn.2024.',
-      book: 'Norman, Donald, Stephen Draper, Clayton Lewis, u.\u00a0a. 2013. The design of everyday things. 2. Aufl. Bd. 3. Basic Books.',
-      chapter: 'LeCun, Yann. 2016. \u201eDeep learning fundamentals\u201c. In Deep learning, 1. Aufl., herausgegeben von Ian Goodfellow und Yoshua Bengio. MIT Press.',
-      webpage: 'Writer, Wendy. o.\u00a0J. \u201eHow to cite a web page\u201c. Example Site. Zugegriffen 1. Februar 2024. https://example.org/cite.',
+      article: 'Smith, John Andrew, Barbara Carol Jones, und Charles Brown. 2024. \u201eNeural Correlates of Consciousness\u201c. Nature Neuroscience 27 (3): 45\u201367. https://doi.org/10.1038/nn.2024.',
+      book: 'Norman, Donald, Stephen Draper, Clayton Lewis, u.\u00a0a. 2013. The Design of Everyday Things. 2. Aufl. Bd. 3. Basic Books.',
+      chapter: 'LeCun, Yann. 2016. \u201eDeep Learning Fundamentals\u201c. In Deep Learning, 1. Aufl., herausgegeben von Ian Goodfellow und Yoshua Bengio. MIT Press.',
+      webpage: 'Writer, Wendy. o.\u00a0J. \u201eHow to Cite a Web Page\u201c. Example Site. Zugegriffen 1. Februar 2024. https://example.org/cite.',
       cite: '(Smith u.\u00a0a. 2024; Norman u.\u00a0a. 2013)',
     },
     'es-ES': {
-      article: 'Smith, John Andrew, Barbara Carol Jones, y Charles Brown. 2024. «Neural correlates of consciousness». Nature Neuroscience 27 (3): 45-67. https://doi.org/10.1038/nn.2024.',
-      book: 'Norman, Donald, Stephen Draper, Clayton Lewis, et\u00a0al. 2013. The design of everyday things. 2.ª ed. Vol. 3. Basic Books.',
-      chapter: 'LeCun, Yann. 2016. «Deep learning fundamentals». En Deep learning, 1.ª ed., editado por Ian Goodfellow y Yoshua Bengio. MIT Press.',
-      webpage: 'Writer, Wendy. s.\u00a0f. «How to cite a web page». Example Site. Accedido 1 de febrero de 2024. https://example.org/cite.',
+      article: 'Smith, John Andrew, Barbara Carol Jones, y Charles Brown. 2024. «Neural Correlates of Consciousness». Nature Neuroscience 27 (3): 45-67. https://doi.org/10.1038/nn.2024.',
+      book: 'Norman, Donald, Stephen Draper, Clayton Lewis, et\u00a0al. 2013. The Design of Everyday Things. 2.ª ed. Vol. 3. Basic Books.',
+      chapter: 'LeCun, Yann. 2016. «Deep Learning Fundamentals». En Deep Learning, 1.ª ed., editado por Ian Goodfellow y Yoshua Bengio. MIT Press.',
+      webpage: 'Writer, Wendy. s.\u00a0f. «How to Cite a Web Page». Example Site. Accedido 1 de febrero de 2024. https://example.org/cite.',
       cite: '(Smith et\u00a0al. 2024; Norman et\u00a0al. 2013)',
     },
   },
