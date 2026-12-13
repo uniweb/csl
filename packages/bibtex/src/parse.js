@@ -55,6 +55,34 @@ const MONTH_MAP = {
   jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
 }
 
+// ── Language names → codes ──────────────────────────────────────────────────
+
+// The languages biblatex names, as babel and polyglossia do (langid = {american}; language =
+// {english} or a localisation key, {langgerman}), as BCP 47 codes. A style title-cases an English
+// item's titles only (CSL 1.0.2), and reads its language by the first two letters, as citeproc-js
+// reads it: "american" or "british" written as they are would not be English.
+// ⛔ langid = {american} was dropped, language = {british} kept as written
+const LANGUAGES = {
+  english: 'en', american: 'en-US', usenglish: 'en-US', british: 'en-GB', ukenglish: 'en-GB',
+  canadian: 'en-CA', australian: 'en-AU', newzealand: 'en-NZ',
+  french: 'fr', francais: 'fr', canadien: 'fr-CA', acadian: 'fr-CA',
+  german: 'de', ngerman: 'de', austrian: 'de-AT', naustrian: 'de-AT', swissgerman: 'de-CH', nswissgerman: 'de-CH',
+  spanish: 'es', mexican: 'es-MX', catalan: 'ca', basque: 'eu', galician: 'gl',
+  italian: 'it', portuguese: 'pt', portuges: 'pt', brazil: 'pt-BR', brazilian: 'pt-BR',
+  dutch: 'nl', afrikaans: 'af', danish: 'da', swedish: 'sv', norwegian: 'nb', norsk: 'nb', nynorsk: 'nn',
+  icelandic: 'is', finnish: 'fi', estonian: 'et', latvian: 'lv', lithuanian: 'lt',
+  polish: 'pl', czech: 'cs', slovak: 'sk', slovene: 'sl', slovenian: 'sl', croatian: 'hr', serbian: 'sr',
+  bulgarian: 'bg', russian: 'ru', ukrainian: 'uk', romanian: 'ro', hungarian: 'hu', magyar: 'hu',
+  greek: 'el', turkish: 'tr', hebrew: 'he', arabic: 'ar', persian: 'fa', farsi: 'fa',
+  irish: 'ga', welsh: 'cy', latin: 'la', japanese: 'ja', chinese: 'zh', korean: 'ko',
+  vietnamese: 'vi', thai: 'th', indonesian: 'id', malay: 'ms', hindi: 'hi',
+}
+
+/** A language's code where biblatex's name for it is known, else the value as written */
+function languageCode(value) {
+  return LANGUAGES[value.trim().toLowerCase().replace(/^lang(?=[a-z])/, '')] || value
+}
+
 // ── Entry type → CSL type mapping ───────────────────────────────────────────
 
 const TYPE_MAP = {
@@ -572,7 +600,6 @@ function convertToCSL(entry) {
     note: 'note',
     abstract: 'abstract',
     keywords: 'keyword',
-    language: 'language',
     chapter: 'chapter-number',
   }
 
@@ -584,6 +611,11 @@ function convertToCSL(entry) {
       item[cslField] = val
     }
   }
+
+  // The language the work is in, as a code: biblatex's langid where no language is given, as
+  // Better BibTeX writes a Zotero item's
+  const language = fields.language || fields.langid
+  if (language) item.language = languageCode(convertLatex(language))
 
   // biblatex's location is BibTeX's address
   if (!item['publisher-place'] && fields.location) item['publisher-place'] = convertLatex(fields.location)

@@ -320,6 +320,20 @@ describe('parseBibtex', () => {
     // BibTeX's year, where there is one
     expect(both.issued).toEqual({ 'date-parts': [[2023]] })
   })
+
+  // A language biblatex names as babel does, as a code: a style title-cases English items only, and
+  // "american" as written is not English. ⛔ langid dropped, "american" and "langgerman" as written
+  it('reads the language as a code, from language or langid', () => {
+    const items = parseBibtex(`@book{a, title = {T}, language = {english}}
+    @book{b, title = {T}, langid = {american}}
+    @book{c, title = {T}, language = {British}}
+    @book{d, title = {T}, language = {langgerman}}
+    @book{e, title = {T}, language = {french}, langid = {english}}
+    @book{f, title = {T}, language = {pt-BR}}
+    @book{g, title = {T}, language = {Klingon}}
+    @book{h, title = {T}}`)
+    expect(items.map((item) => item.language)).toEqual(['en', 'en-US', 'en-GB', 'de', 'fr', 'pt-BR', 'Klingon', undefined])
+  })
 })
 
 // ── BibTeX serialization ────────────────────────────────────────────────────

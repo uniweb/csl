@@ -113,6 +113,7 @@ Parse a BibTeX string into CSL-JSON items.
 - Name parsing with particles (`von`, `de`, `de la`) and suffixes (`Jr.`, `III`)
 - Corporate/institutional authors via double braces: `{{World Health Organization}}`
 - biblatex's fields, as Zotero, Better BibTeX and JabRef write them: `journaltitle`, `date` (ISO 8601, or a range `2020/2021`; `year` and `month` where they are given), `urldate`, `location`, `shorttitle`, `shortjournal`
+- The language the work is in, from `language`, else biblatex's `langid` (where Better BibTeX writes a Zotero item's), as a BCP 47 code where it is a name babel or polyglossia knows: `english` is `en`, `american` `en-US`, `british` `en-GB`, `ngerman` and `langgerman` `de`, `french` `fr`. A style title-cases an English item's titles only (CSL 1.0.2) and reads the language by its first two letters, as citeproc-js does, so `american` as written would not be English. Any other value is kept as written
 
 ### `exportBibtex(items) → string`
 
