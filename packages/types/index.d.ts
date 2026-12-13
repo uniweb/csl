@@ -612,7 +612,8 @@ export interface DateFormatConfig {
 export declare function applyTextCase(str: string, textCase: string, lang?: string): string
 
 /** Title-case a string (nocase-aware). A string in capitals throughout is left as written, as
- *  citeproc-js leaves it ("CMAJ", "PLOS ONE"). */
+ *  citeproc-js leaves it ("CMAJ", "PLOS ONE"). Its stop words are citeproc-js's, prepositions of any
+ *  length among them ("Learning through Play"). */
 export declare function titleCase(str: string): string
 
 /** Sentence-case a string (nocase-aware, preserves acronyms) */

@@ -17,6 +17,25 @@ describe('titleCase', () => {
     expect(titleCase('A Study Of The Effects')).toBe('A Study of the Effects')
   })
 
+  // CSL 1.0.2 lists 26 stop words: citeproc-js lowercases prepositions of any length, as MLA and
+  // Chicago do. ⛔ "Learning Through Play", "Communication Between Cells"
+  it('leaves prepositions of any length lowercase, as citeproc-js does', () => {
+    expect(titleCase('learning through play')).toBe('Learning through Play')
+    expect(titleCase('communication between cells')).toBe('Communication between Cells')
+    expect(titleCase('health among adults during the pandemic')).toBe('Health among Adults during the Pandemic')
+    expect(titleCase('maps of london, c. 1850')).toBe('Maps of London, c. 1850')
+    expect(titleCase('the world after')).toBe('The World After')
+    // citeproc-js matches its list a word at a time: its "due to" and "such as" never match
+    expect(titleCase('deaths due to cancer')).toBe('Deaths Due to Cancer')
+  })
+
+  // ⛔ "Advances in next Generation Sequencing", "Vitamin a Deficiency"
+  it("lowercases a capitalized stop word mid-title only if it is one of CSL's, and not a letter alone", () => {
+    expect(titleCase('advances in Next Generation sequencing')).toBe('Advances in Next Generation Sequencing')
+    expect(titleCase('Opting Out of work')).toBe('Opting Out of Work')
+    expect(titleCase('Vitamin A deficiency and hepatitis A virus')).toBe('Vitamin A Deficiency and Hepatitis A Virus')
+  })
+
   // CSL 1.0.2 lowercases all but each word's first letter of a string in capitals: citeproc-js
   // keeps it, acronyms and all. ⛔ "Cmaj", "Plos One", "U.s."
   it('leaves a string in capitals throughout as written, as citeproc-js does', () => {

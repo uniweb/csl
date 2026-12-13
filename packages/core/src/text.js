@@ -58,11 +58,28 @@ function withNocaseProtection(str, transform) {
   return parts.map(p => p.protect ? p.text : transform(p.text)).join('')
 }
 
-// Words that should not be capitalized in title case (unless first/last word)
-const TITLE_STOP_WORDS = new Set([
+// CSL 1.0.2's stop words: written with a capital mid-title, one of these is lowercased ("And")
+const CSL_STOP_WORDS = new Set([
   'a', 'an', 'and', 'as', 'at', 'but', 'by', 'down', 'for', 'from',
   'in', 'into', 'nor', 'of', 'on', 'onto', 'or', 'over', 'so',
   'the', 'till', 'to', 'up', 'via', 'with', 'yet',
+])
+
+// Words a title leaves lowercase where they are written lowercase, unless they are the first or
+// the last word or start a phrase: citeproc-js's (CSL.SKIP_WORDS, the single words, which are all
+// it matches). Prepositions of any length are among them, as MLA and Chicago lowercase them
+// ("Learning through Play"); written with a capital, one that is not CSL's keeps it, as citeproc-js
+// keeps it ("Next Generation", "Opting Out").
+const TITLE_STOP_WORDS = new Set([
+  ...CSL_STOP_WORDS,
+  'about', 'above', 'across', 'afore', 'after', 'against', 'al', 'along', 'alongside', 'amid',
+  'amidst', 'among', 'amongst', 'anenst', 'apropos', 'apud', 'around', 'aside', 'astride',
+  'athwart', 'atop', 'barring', 'before', 'behind', 'below', 'beneath', 'beside', 'besides',
+  'between', 'beyond', 'c', 'ca', 'circa', 'despite', 'during', 'et', 'except', 'forenenst',
+  'given', 'inside', 'lest', 'like', 'modulo', 'near', 'next', 'notwithstanding', 'off', 'out',
+  'per', 'plus', 'pro', 'qua', 'sans', 'since', 'than', 'through', 'throughout', 'thruout',
+  'toward', 'towards', 'under', 'underneath', 'until', 'unto', 'upon', 'versus', 'within',
+  'without',
 ])
 
 // Words a title leaves lowercase as written, as citeproc-js does: name particles ("John von Doe")
@@ -74,8 +91,11 @@ const TITLE_PARTICLES = new Set(['de', "d'", 'd\u2019', 'van', 'von', 'v', 'vs']
  * Convert text to title case, as CSL 1.0.2 defines it for a lowercase or mixed-case string:
  * capitalize the first character of each lowercase word and keep the case of every word that has
  * capitals of its own (an acronym such as "AI", a name such as "iPhone" or "LLMs"). Stop words
- * (articles, prepositions, conjunctions) are lowercase unless they are the first or the last word,
- * or follow a colon, a question mark or an exclamation mark. Punctuation around a word ("AI:",
+ * (articles, conjunctions, and prepositions of any length: citeproc-js's list, where CSL 1.0.2
+ * lists 26 words) are lowercase unless they are the first or the last word, or follow a colon, a
+ * question mark or an exclamation mark. One of CSL's 26 written with a capital mid-title is
+ * lowercased ("And"), though not a letter alone ("Vitamin A"); any other keeps its capital, as
+ * citeproc-js keeps it ("Next Generation"). Punctuation around a word ("AI:",
  * "(and") is not part of it. Text inside `<span class="nocase">` is kept as written and still
  * counts for first and last.
  *
@@ -165,8 +185,9 @@ function titleCasePart(part, { lead, last, isAllCaps }) {
   const particle = TITLE_PARTICLES.has(lower)
   const stop = (particle || TITLE_STOP_WORDS.has(lower)) && !lead && !last
   if (part === lower) return stop ? part : part.charAt(0).toUpperCase() + part.slice(1)
-  // A word with capitals of its own keeps them, save a stop word capitalized mid-title ("And")
-  if (stop && !particle && part === part.charAt(0) + part.slice(1).toLowerCase()) return lower
+  // A word with capitals of its own keeps them, save one of CSL's stop words capitalized
+  // mid-title ("And"), but not a letter alone ("Vitamin A")
+  if (stop && part.length > 1 && CSL_STOP_WORDS.has(lower) && part === part.charAt(0) + part.slice(1).toLowerCase()) return lower
   return part
 }
 
