@@ -354,70 +354,106 @@ export function createRegistry(style, options = {}) {
   // ── Name disambiguation ─────────────────────────────────────────────────
 
   /**
-   * Run name disambiguation algorithm.
+   * Name disambiguation, as CSL 1.0.2 has it: given names first, then names.
    *
-   * 1. Render each item's citation with default settings
-   * 2. Detect collisions (identical citation text for different items)
-   * 3. Apply add-givenname (expand given names/initials)
-   * 4. Apply add-names (show more names before et-al)
-   * 5. Remaining collisions handled by year-suffix (separate step)
+   * With the rule all-names or primary-name (or either "-with-initials"), a name that renders like
+   * another person's, wherever each is cited, is expanded as far as it takes to tell it from each
+   * of theirs that an expansion tells apart: the initials, then the full given name (initials alone
+   * with "-with-initials"), as citeproc-js expands it. With primary-name these are the first names
+   * of the cites, as APA and Chicago cite John and Alice Smith, "(J. Smith, 2020)" and "(A. Smith,
+   * 2019)"; with APA, John and Jane Smith stay "Smith", and John and Jane Smith beside John Andrew
+   * Smith are "J. Smith" and "J. A. Smith". A person is a full name, read without its periods and
+   * spaces, as citeproc-js reads one: "J. J. Doe" and "J.J. Doe" are one person, and stay "Doe".
+   *
+   * Then each set of cites that render alike is told apart by steps, each kept where it splits the
+   * set, its parts told apart in turn: with by-cite, a shown name's given name, a name and a level
+   * at a time; then the names et al. leaves out, added one at a time, each expanded where that splits
+   * the set (but with primary-name). A step that splits none is not kept: a name that is the same
+   * person's in each cite stays as it is, "(Lee, Kim, et al., 2021)" and "(Lee, Cho, et al.,
+   * 2021)". What is still alike takes year suffixes.
+   *
+   * ⛔ The names were expanded only in cites that rendered alike, John and Alice Smith's "(Smith,
+   * 2020)" and "(Smith, 2019)", and were expanded and added with no regard for what told the cites
+   * apart: "(A. Lee, Kim, et al., 2021)", "(T. S. Baines, H. W. Lightfoot, O. Benedettini, et al.,
+   * 2009)", and three names where two told the cites apart
    */
   function runDisambiguation() {
     const addGivenname = style.meta?.disambiguateAddGivenname
     const addNames = style.meta?.disambiguateAddNames
-    if (!addGivenname && !addNames) return
-    if (!style.citation) return
-
-    const rule = style.meta?.givennameDisambiguationRule || 'by-cite'
-
-    // Render each item's citation to detect collisions
-    const renderings = new Map()
-    for (const id of itemOrder) {
-      const item = itemsById.get(id)
-      if (!item) continue
-      renderings.set(id, renderCiteSingle(id))
+    if ((!addGivenname && !addNames) || !style.citation) return
+    const rule = addGivenname ? style.meta?.givennameDisambiguationRule || 'by-cite' : null
+    const primary = !!rule?.startsWith('primary-name')
+    const levels = rule?.endsWith('-with-initials') ? [1] : [1, 2]
+    const initialsOnly = levels.length === 1 || undefined
+    const ids = itemOrder.filter((id) => itemsById.has(id))
+    // The names an item's cite renders first, each as it renders at the levels of expansion and in
+    // full (core's formatNames records them), how many it shows before et al. and how many it has
+    const probe = (id) => {
+      const record = []
+      renderCiteSingle(id, { ...disambigState.get(id), initialsOnly, record })
+      return record[0]
+    }
+    const expand = (id, i, level) => {
+      const state = disambigState.get(id) || {}
+      const givens = [...(state.givens || [])]
+      givens[i] = Math.max(givens[i] || 0, level)
+      disambigState.set(id, { ...state, givens, initialsOnly })
     }
 
-    // Group by identical rendering
-    const collisionGroups = groupByValue(renderings)
-
-    // Process collision groups
-    for (const ids of collisionGroups) {
-      if (ids.length <= 1) continue
-      const before = new Map(ids.map((id) => [id, disambigState.get(id)]))
-
-      // Step 1: Try add-givenname
-      if (addGivenname) {
-        applyGivennameDisambig(ids, rule)
-      }
-
-      // Step 2: Re-check and try add-names for still-colliding items
-      if (addNames) {
-        const newRenderings = new Map()
-        for (const id of ids) {
-          newRenderings.set(id, renderCiteSingle(id))
-        }
-        const stillColliding = groupByValue(newRenderings)
-        for (const subIds of stillColliding) {
-          if (subIds.length <= 1) continue
-          applyAddNamesDisambig(subIds)
-        }
-      }
-
-      // A cite keeps the names and given names added to it only when they tell it apart from a cite
-      // it rendered alike: CSL adds them to tell cites apart, and expands only the names that differ
-      // once given ("ambiguous names"). Two works by Amy Lee in 2020 cite as "Lee, 2020a" and "Lee,
-      // 2020b"; in APA, whose names take initials alone, so do John and Jane Smith's ("J. Smith"
-      // tells them no more apart).
-      // ⛔ Every cite of the group kept them: APA cited "(A. Lee, 2020a)", and "(J. Smith, 2024)"
-      // for John and Jane Smith alike.
-      const rendered = new Map(ids.map((id) => [id, renderCiteSingle(id)]))
+    // The names of the document's cites that render like another person's
+    if (rule && rule !== 'by-cite') {
+      const shown = new Map()
+      const person = (renders) => renders[2].replace(/[.\s]+/g, '')
       for (const id of ids) {
-        if (ids.some((other) => rendered.get(other) !== rendered.get(id))) continue
-        if (before.get(id)) disambigState.set(id, before.get(id))
-        else disambigState.delete(id)
+        probe(id)?.names.forEach((renders, i) => {
+          if (primary && i) return
+          if (!shown.has(renders[0])) shown.set(renders[0], [])
+          shown.get(renders[0]).push([id, i, renders])
+        })
+      }
+      for (const alike of shown.values()) {
+        for (const [id, i, renders] of alike) {
+          let level = 0
+          for (const other of alike) {
+            if (person(other[2]) !== person(renders)) level = Math.max(level, levels.find((l) => other[2][l] !== renders[l]) || 0)
+          }
+          if (level) expand(id, i, level)
+        }
       }
     }
+
+    // A step, for each cite of a set: kept where the set renders apart, and its parts told apart
+    const split = (set, step) => {
+      const before = set.map((id) => disambigState.get(id))
+      set.forEach(step)
+      const parts = groupByValue(new Map(set.map((id) => [id, renderCiteSingle(id)])))
+      if (parts.length > 1) {
+        parts.forEach(tellApart)
+        return true
+      }
+      set.forEach((id, k) => (before[k] ? disambigState.set(id, before[k]) : disambigState.delete(id)))
+      return false
+    }
+    const tellApart = (set) => {
+      if (set.length < 2) return
+      const records = set.map(probe)
+      const shown = Math.max(0, ...records.map((r) => r?.shown || 0))
+      if (rule === 'by-cite') {
+        for (let i = 0; i < shown; i++) {
+          for (const level of levels) if (split(set, (id) => expand(id, i, level))) return
+        }
+      }
+      if (!addNames) return
+      const total = Math.max(0, ...records.map((r) => r?.total || 0))
+      const addName = (n) => (id) => disambigState.set(id, { ...disambigState.get(id), etAlUseFirst: n })
+      for (let n = shown + 1; n <= total; n++) {
+        if (split(set, addName(n))) return
+        if (rule && !primary) {
+          for (const level of levels) if (split(set, (id) => { addName(n)(id); expand(id, n - 1, level) })) return
+        }
+      }
+    }
+    for (const set of groupByValue(new Map(ids.map((id) => [id, renderCiteSingle(id)])))) tellApart(set)
   }
 
   /**
@@ -426,9 +462,8 @@ export function createRegistry(style, options = {}) {
    * Doe's with no date cite as "Doe n.d.-a" and "Doe n.d.-b", whenever each was accessed.
    * ⛔ Their accessed dates told them apart, and they had no suffix
    */
-  function renderCiteSingle(id) {
+  function renderCiteSingle(id, disambig = disambigState.get(id)) {
     const item = { ...itemsById.get(id), accessed: undefined }
-    const disambig = disambigState.get(id)
     const cite = disambig ? { item, _disambig: disambig } : { item }
     return style.citation([cite], withLocale()).text
   }
@@ -444,89 +479,6 @@ export function createRegistry(style, options = {}) {
       groups.get(text).push(id)
     }
     return [...groups.values()]
-  }
-
-  /**
-   * Apply givenname disambiguation to a collision group.
-   */
-  function applyGivennameDisambig(ids, rule) {
-    switch (rule) {
-      case 'primary-name':
-        for (const id of ids) {
-          disambigState.set(id, { ...disambigState.get(id), expandIndices: [0] })
-        }
-        break
-      case 'primary-name-with-initials':
-        for (const id of ids) {
-          disambigState.set(id, { ...disambigState.get(id), expandIndices: [0], withInitials: true })
-        }
-        break
-      case 'all-names':
-        for (const id of ids) {
-          disambigState.set(id, { ...disambigState.get(id), expandAll: true })
-        }
-        break
-      case 'all-names-with-initials':
-        for (const id of ids) {
-          disambigState.set(id, { ...disambigState.get(id), expandAll: true, withInitials: true })
-        }
-        break
-      case 'by-cite':
-        disambiguateProgressively(ids)
-        break
-    }
-  }
-
-  /**
-   * Progressive disambiguation for by-cite rule.
-   * Expand names one position at a time until citations are unique.
-   */
-  function disambiguateProgressively(ids) {
-    const items = ids.map(id => itemsById.get(id))
-    const maxNames = Math.max(...items.map(i => (i.author || i.editor || []).length))
-
-    for (let expandCount = 1; expandCount <= maxNames; expandCount++) {
-      const indices = Array.from({ length: expandCount }, (_, i) => i)
-
-      for (const id of ids) {
-        disambigState.set(id, { ...disambigState.get(id), expandIndices: indices })
-      }
-
-      // Check if resolved
-      const renderings = new Map()
-      for (const id of ids) {
-        renderings.set(id, renderCiteSingle(id))
-      }
-
-      const groups = groupByValue(renderings)
-      const stillColliding = groups.filter(g => g.length > 1)
-      if (stillColliding.length === 0) break
-    }
-  }
-
-  /**
-   * Apply add-names disambiguation: increase et-al-use-first until
-   * citations are unique or all names are shown.
-   */
-  function applyAddNamesDisambig(ids) {
-    const items = ids.map(id => itemsById.get(id))
-    const maxNames = Math.max(...items.map(i => (i.author || i.editor || []).length))
-
-    for (let n = 2; n <= maxNames; n++) {
-      for (const id of ids) {
-        const existing = disambigState.get(id) || {}
-        disambigState.set(id, { ...existing, etAlUseFirst: n, etAlMin: n + 1 })
-      }
-
-      const renderings = new Map()
-      for (const id of ids) {
-        renderings.set(id, renderCiteSingle(id))
-      }
-
-      const groups = groupByValue(renderings)
-      const stillColliding = groups.filter(g => g.length > 1)
-      if (stillColliding.length === 0) break
-    }
   }
 
   // ── Year-suffix disambiguation ──────────────────────────────────────────

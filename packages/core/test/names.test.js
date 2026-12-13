@@ -141,7 +141,7 @@ describe('formatNames', () => {
   // ── delimiter-precedes-et-al ────────────────────────────────────────────
 
   it('delimiter-precedes-et-al="always" adds delimiter before et al.', () => {
-    const names = [{ family: 'Smith', given: 'J.' }]
+    const names = [{ family: 'Smith', given: 'J.' }, { family: 'Jones', given: 'B.' }]
     const result = formatNames(names, {
       etAlMin: 1,
       etAlUseFirst: 1,
@@ -150,6 +150,36 @@ describe('formatNames', () => {
     })
     // Single name + delimiter + et al.
     expect(result).toBe('J. Smith, et al.')
+  })
+
+  // The registry's disambiguation: each name's given name expanded a level, as CSL expands one,
+  // the long form as the style has it and then the full given name; with a "-with-initials" rule,
+  // the long form alone, in initials where the style has no initialize-with (citeproc-js). It
+  // records the names a call shows, each unexpanded, at level 1 and in full. ⛔ The levels were not
+  // read: "Smith and Doe" for each
+  it('expands a name a level at a time, for the registry', () => {
+    const names = [{ family: 'Smith', given: 'John' }, { family: 'Doe', given: 'Jack' }]
+    const short = { form: 'short', initializeWith: '. ', and: 'text' }
+    expect(formatNames(names, { ...short, _disambig: { givens: [1] } })).toBe('J. Smith and Doe')
+    expect(formatNames(names, { ...short, _disambig: { givens: [2, 1] } })).toBe('John Smith and J. Doe')
+    expect(formatNames(names, { initializeWith: '. ', and: 'text', _disambig: { givens: [0, 1] } })).toBe('J. Smith and Jack Doe')
+    expect(formatNames(names, { form: 'short', and: 'text', _disambig: { givens: [1] } })).toBe('John Smith and Doe')
+    expect(formatNames(names, { form: 'short', and: 'text', _disambig: { givens: [1], initialsOnly: true } })).toBe('J Smith and Doe')
+    expect(formatNames(names, { form: 'short', and: 'text', initialize: false, initializeWith: '. ', _disambig: { givens: [1], initialsOnly: true } })).toBe('John Smith and Doe')
+    const record = []
+    expect(formatNames(names, { ...short, etAlMin: 2, etAlUseFirst: 1, _disambig: { record } })).toBe('Smith et al.')
+    expect(record).toEqual([{ total: 2, shown: 1, names: [['Smith', 'J. Smith', 'John Smith']] }])
+  })
+
+  // No "et al." where no name is left out, as citeproc-js truncates (the suite's
+  // disambiguate_BasedOnEtAlSubsequent); et-al-use-last's ellipsis where two names or more are (CSL).
+  // ⛔ "J. Smith, et al." for one name of an et-al-use-first of one, and "A, … B" for three names of
+  // an et-al-use-first of two
+  it('truncates where names are left out', () => {
+    expect(formatNames([{ family: 'Smith', given: 'J.' }], { etAlMin: 1, etAlUseFirst: 1 })).toBe('J. Smith')
+    const three = [{ family: 'Baur', given: 'B' }, { family: 'Schileyko', given: 'A' }, { family: 'Baur', given: 'A' }]
+    expect(formatNames(three, { etAlMin: 3, etAlUseFirst: 3 })).toBe('B Baur, A Schileyko, A Baur')
+    expect(formatNames(three, { etAlMin: 2, etAlUseFirst: 2, etAlUseLast: true })).toBe('B Baur, A Schileyko, et al.')
   })
 
   it('delimiter-precedes-et-al="never" uses space before et al.', () => {

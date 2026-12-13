@@ -228,19 +228,21 @@ export interface FormatContext {
 
 /** Per-cite disambiguation context (internal, set by registry) */
 export interface DisambiguationContext {
-  /** Name indices to expand given names for */
-  expandIndices?: number[]
-  /** Expand all name given names */
-  expandAll?: boolean
-  /** Use initials instead of full given names when expanding */
-  withInitials?: boolean
-  /** Override et-al-use-first count */
+  /** Each shown name's given name expanded, by index: 1 the long form, as the style has it
+   *  (initials for a short name with initialize-with), 2 the full given name */
+  givens?: number[]
+  /** A "-with-initials" givenname-disambiguation-rule: a short name takes the long form alone, in
+   *  initials where the style has no initialize-with */
+  initialsOnly?: boolean
+  /** Override et-al-use-first count: the names added */
   etAlUseFirst?: number
-  /** Override et-al-min count */
-  etAlMin?: number
   /** Render the style's disambiguate="true" as true: the cite renders like another once names,
    *  given names and year suffixes are added */
   disambiguate?: boolean
+  /** The registry's probe: the names each call shows, each as it renders unexpanded, at level 1
+   *  (in initials with initialsOnly) and in full, how many it shows before et al. and how many it
+   *  has */
+  record?: Array<{ total: number; shown: number; names: string[][] }>
 }
 
 // ---------------------------------------------------------------------------

@@ -763,6 +763,8 @@ describe('name disambiguation (by-cite rule, ASA)', () => {
     expect(asaStyle.meta.givennameDisambiguationRule).toBe('by-cite')
   })
 
+  // The first expansion that tells the cites apart: ASA's short names have initialize-with, so the
+  // initials, as citeproc-js cites them. ⛔ "(Alice Chen 2023)" and "(Bob Chen 2023)"
   it('progressively expands names for by-cite disambiguation', () => {
     const itemA = {
       id: 'bc-a', type: 'article-journal', title: 'Study A',
@@ -780,10 +782,97 @@ describe('name disambiguation (by-cite rule, ASA)', () => {
     const citA = reg.cite([{ id: 'bc-a' }])
     const citB = reg.cite([{ id: 'bc-b' }])
 
-    // by-cite should expand given names to disambiguate
-    expect(citA.text).not.toBe(citB.text)
-    expect(citA.text).toContain('Alice')
-    expect(citB.text).toContain('Bob')
+    expect(citA.text).toBe('(A. Chen 2023)')
+    expect(citB.text).toBe('(B. Chen 2023)')
+  })
+})
+
+// ── Name disambiguation, as CSL 1.0.2 has it ─────────────────────────────────
+
+// Given names first, then names, each kept where it tells cites apart; with all-names and
+// primary-name, first the names of the document that render like another person's. Each cite
+// here is citeproc-js's.
+describe('name disambiguation, as CSL 1.0.2 has it', () => {
+  const book = (id, year, ...names) => ({
+    id, type: 'book', title: id, publisher: 'P', issued: { 'date-parts': [[year]] },
+    author: names.map((n) => { const [given, family] = n.split('|'); return { family, given } }),
+  })
+  const cites = async (csl, items) => {
+    const reg = createRegistry(await compileStyle(csl))
+    reg.addItems(items)
+    return items.map((it) => reg.cite([{ id: it.id }]).text)
+  }
+  const fixture = (name) => readFileSync(join(fixturesDir, name + '.csl'), 'utf-8')
+  const inline = (citationAttrs, nameAttrs) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Inline</title><id>inline</id><updated>2020-01-01T00:00:00+00:00</updated></info>
+  <citation ${citationAttrs}>
+    <layout prefix="(" suffix=")" delimiter="; ">
+      <group delimiter=" ">
+        <names variable="author"><name form="short" and="text" delimiter=", " ${nameAttrs}/></names>
+        <date variable="issued"><date-part name="year"/></date>
+      </group>
+    </layout>
+  </citation>
+</style>`
+
+  // ⛔ "(Smith, 2020)" and "(Smith, 2019)": names were expanded only in cites that rendered alike
+  it('expands a first name that renders like another person\'s, wherever each is cited (primary-name)', async () => {
+    const items = [book('js', 2020, 'John|Smith'), book('as', 2019, 'Alice|Smith')]
+    expect(await cites(fixture('apa'), items)).toEqual(['(J. Smith, 2020)', '(A. Smith, 2019)'])
+    expect(await cites(fixture('chicago-author-date'), items)).toEqual(['(J. Smith 2020)', '(A. Smith 2019)'])
+  })
+
+  // As far as it takes to tell it from each person an expansion tells apart: John and Jane Smith,
+  // whose initials are one, beside John Andrew Smith. ⛔ "(Smith, 2020b)", "(Smith, 2020a)" and
+  // "(Smith & Jones, 2021)"
+  it('expands a name as far as it takes to tell it from each person it can be told from', async () => {
+    const items = [book('john', 2020, 'John|Smith'), book('jane', 2020, 'Jane|Smith'), book('ja', 2021, 'John Andrew|Smith', 'Barbara|Jones')]
+    expect(await cites(fixture('apa'), items)).toEqual(['(J. Smith, 2020b)', '(J. Smith, 2020a)', '(J. A. Smith & Jones, 2021)'])
+  })
+
+  // ⛔ "(A. Lee, Kim, et al., 2021)" and "(A. Lee, Cho, et al., 2021)": one person's name, expanded
+  it('leaves the name of the same person in each cite as it is', async () => {
+    const items = [book('kim', 2021, 'Ann|Lee', 'Bo|Kim', 'Cy|Park'), book('cho', 2021, 'Ann|Lee', 'Di|Cho', 'Cy|Park')]
+    expect(await cites(fixture('apa'), items)).toEqual(['(Lee, Kim, et al., 2021)', '(Lee, Cho, et al., 2021)'])
+  })
+
+  // by-cite: the shown names' given names, then names one at a time, an added one expanded where
+  // that tells the cites apart. ⛔ "(T. S. Baines, H. W. Lightfoot, O. Benedettini, and Dan Whitney
+  // 2009)" and "(Albert Asthma, Bosworth Bronchitis, et al. 2009)"
+  it('adds names, and expands one where that tells the cites apart (by-cite)', async () => {
+    const asa = fixture('american-sociological-association')
+    expect(await cites(asa, [
+      book('w', 2009, 'T. S.|Baines', 'H. W.|Lightfoot', 'O.|Benedettini', 'Dan|Whitney'),
+      book('k', 2009, 'T. S.|Baines', 'H. W.|Lightfoot', 'O.|Benedettini', 'J. M.|Kay'),
+    ])).toEqual(['(Baines, Lightfoot, Benedettini, and Whitney 2009)', '(Baines, Lightfoot, Benedettini, and Kay 2009)'])
+    expect(await cites(asa, [
+      book('bo', 2009, 'Albert|Asthma', 'Bosworth|Bronchitis', 'Crispin|Cold', 'Dee|Dropsy'),
+      book('be', 2009, 'Albert|Asthma', 'Beauregarde|Bronchitis', 'Crispin|Cold', 'Dee|Dropsy'),
+    ])).toEqual(['(Asthma, Bosworth Bronchitis, et al. 2009)', '(Asthma, Beauregarde Bronchitis, et al. 2009)'])
+  })
+
+  // all-names: each name that renders like another person's, in initials or in full; a given name
+  // written two ways, "J. J." and "J.J.", is one person's. ⛔ "(Asthma, Bronchitis and Cold 1980)"
+  // and "(Asthma, Bronchitis and Cold 1995)", and "(J. J. Doe 2005)" and "(J.J. Doe 2005)"
+  it('expands every name that renders like another person\'s (all-names)', async () => {
+    const style = inline('disambiguate-add-givenname="true" disambiguate-add-year-suffix="true" givenname-disambiguation-rule="all-names"', 'initialize-with=". " delimiter-precedes-last="never"')
+    expect(await cites(style, [
+      book('a', 1980, 'Albert|Asthma', 'Bosworth|Bronchitis', 'Crispin|Cold'),
+      book('b', 1995, 'Albert|Asthma', 'Beauregarde|Bronchitis', 'Odeous|Cold'),
+      book('jj1', 2005, 'J. J.|Doe'),
+      book('jj2', 2005, 'J.J.|Doe'),
+    ])).toEqual(['(Asthma, Bosworth Bronchitis and C. Cold 1980)', '(Asthma, Beauregarde Bronchitis and O. Cold 1995)', '(Doe 2005a)', '(Doe 2005b)'])
+  })
+
+  // A "-with-initials" rule: the long form alone, in initials where the style has no
+  // initialize-with, in full where its initialize is "false"; names whose initials are one stay as
+  // they are. ⛔ "(Smith 2020)" and "(Smith 2019)"
+  it('expands a name to its long form alone with a -with-initials rule', async () => {
+    const citation = 'disambiguate-add-givenname="true" disambiguate-add-year-suffix="true" givenname-disambiguation-rule="primary-name-with-initials"'
+    const items = [book('js', 2020, 'John|Smith'), book('as', 2019, 'Alice|Smith'), book('ma', 2016, 'María|García'), book('mo', 2016, 'Marco|García')]
+    expect(await cites(inline(citation, ''), items)).toEqual(['(J Smith 2020)', '(A Smith 2019)', '(García 2016a)', '(García 2016b)'])
+    expect(await cites(inline(citation, 'initialize="false" initialize-with=". "'), items)).toEqual(['(John Smith 2020)', '(Alice Smith 2019)', '(García 2016a)', '(García 2016b)'])
   })
 })
 

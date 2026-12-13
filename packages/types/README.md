@@ -40,7 +40,7 @@ npm install -D @citestyle/types
 | `FormatContext` | Runtime context passed to style functions: `locale` (a `LocalePack`), and internally `_secOpts`, `_disambig` |
 | `LocalePack` | A locale pack from `@citestyle/locales`: `version`, `lang`, `terms`, `variants`, `match`, `genders`, `dates`, `options` |
 | `ResolvedLocale` | A pack resolved for a style by `localize()` (internal shape) |
-| `DisambiguationContext` | Per-cite disambiguation state: `addNames`, `addGivenname`, `givenname` |
+| `DisambiguationContext` | Per-cite disambiguation state: `givens`, `initialsOnly`, `etAlUseFirst`, `disambiguate` |
 
 ### Compiler
 

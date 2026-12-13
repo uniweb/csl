@@ -51,22 +51,37 @@ export function formatNames(names, config = {}) {
     nameParts = [],
   } = config
 
-  // Determine if et-al truncation applies
-  // Disambiguation override: registry may increase etAlUseFirst to show more names
-  const effectiveEtAlMin = config._disambig?.etAlMin ?? etAlMin
-  const effectiveEtAlUseFirst = config._disambig?.etAlUseFirst ?? etAlUseFirst
+  // The registry's disambiguation, for a cite (config._disambig): the names it adds (etAlUseFirst),
+  // and each name's given name expanded a level (givens[i]) as CSL expands one: 1 is the long form,
+  // as the style has it (initials for a short name with initialize-with), 2 the full given name.
+  // With initialsOnly (a "-with-initials" rule) a short name takes the long form alone, in initials
+  // where the style has no initialize-with, as citeproc-js expands it ("J Smith"). With record, it
+  // records the names a call shows, each as it renders unexpanded, at level 1 and in full (the
+  // person), how many it shows before et al. and how many it has. Its level 1 with initialsOnly is
+  // in initials, which tell names apart or not as citeproc-js tells them, whatever the long form
+  // shows: APA without initials cites María and Marco García as "García".
+  // ⛔ A short name went at once to its full given name, "John Doe" for "J. Doe", and a long one in
+  // initials was not expanded: "J Doe" for John and Jack Doe
+  const disambig = config._disambig
+  const useFirst = disambig?.etAlUseFirst ?? etAlUseFirst
+  // Truncated where names are left out: three names of an et-al-use-first of three have no "et al."
+  // ⛔ "Baur, Schileyko, Baur, et al."
+  // et-al-use-last's "A, B, … Z" where two names or more are left out (CSL). ⛔ Where one was,
+  // "A, … B" for three names of an et-al-use-first of two: "A, B, et al."
   let truncated = false
+  let ellipsis = false
   let displayNames = names
-  if (effectiveEtAlMin && effectiveEtAlUseFirst && names.length >= effectiveEtAlMin) {
+  if (etAlMin && useFirst && names.length >= etAlMin && names.length > useFirst) {
     truncated = true
-    if (etAlUseLast && names.length > effectiveEtAlUseFirst + 1) {
+    if (etAlUseLast && names.length > useFirst + 1) {
+      ellipsis = true
       // Show first N, then last (ellipsis added during join)
       displayNames = [
-        ...names.slice(0, effectiveEtAlUseFirst),
+        ...names.slice(0, useFirst),
         names[names.length - 1],
       ]
     } else {
-      displayNames = names.slice(0, effectiveEtAlUseFirst)
+      displayNames = names.slice(0, useFirst)
     }
   }
 
@@ -82,48 +97,46 @@ export function formatNames(names, config = {}) {
     })).join('|')
   }
 
-  // Disambiguation config (set by registry for name disambiguation)
-  const disambig = config._disambig
+  // A name's form at a level of expansion: [form, initialize, initializeWith]. In full, the given
+  // name as it is written (citeproc-js)
+  const initials = initializeWith != null && initialize !== false
+  const full = ['long', false, undefined]
+  const at = (level) =>
+    !level ? [form, initialize, initializeWith]
+      : disambig.initialsOnly ? (form === 'short' ? ['long', initialize, initializeWith ?? ''] : [form, initialize, initializeWith])
+      : form === 'short' && initials && level < 2 ? ['long', initialize, initializeWith]
+      : form === 'short' || initials ? full
+      : [form, initialize, initializeWith]
+  const render = (name, i, [nameForm, nameInit, nameInitWith]) => formatSingleName(name, {
+    form: nameForm,
+    initialize: nameInit,
+    initializeWith: nameInitWith,
+    initializeWithHyphen: config.initializeWithHyphen,
+    nameAsSortOrder,
+    sortSeparator,
+    demoteNonDroppingParticle,
+    index: i,
+    nameParts,
+  })
+  disambig?.record?.push({
+    total: names.length,
+    shown: truncated ? useFirst : names.length,
+    names: displayNames.map((name, i) => [
+      at(0),
+      disambig.initialsOnly && form === 'short' ? ['long', true, initializeWith ?? ''] : at(1),
+      full,
+    ].map((f) => render(name, i, f))),
+  })
 
   // Format individual names, and note which are inverted by name-as-sort-order, for
   // after-inverted-name: a person's, in a script whose names put the given name first, in the long
   // form. Not an institution's (citeproc-js: "Acme Inc and Beta Corp")
   const inverted = []
   let formatted = displayNames.map((name, i) => {
-    // Determine effective form/initialize for this name position
-    let nameForm = form
-    let nameInit = initialize
-    let nameInitWith = initializeWith
-
-    if (disambig && nameForm === 'short') {
-      // Check if this name index should be expanded
-      const expand = disambig.expandAll || (disambig.expandIndices && disambig.expandIndices.includes(i))
-      if (expand) {
-        nameForm = 'long'
-        if (disambig.withInitials) {
-          nameInit = true
-          nameInitWith = disambig.initializeWith ?? initializeWith ?? '. '
-        } else {
-          // The full given name, as it is written (citeproc-js)
-          nameInit = false
-          nameInitWith = undefined
-        }
-      }
-    }
-
-    inverted[i] = nameForm !== 'short' && !name.literal && GIVEN_FIRST.test(name.family || '') &&
+    const form = at(disambig?.givens?.[i])
+    inverted[i] = form[0] !== 'short' && !name.literal && GIVEN_FIRST.test(name.family || '') &&
       (nameAsSortOrder === 'all' || (nameAsSortOrder === 'first' && i === 0))
-    return formatSingleName(name, {
-      form: nameForm,
-      initialize: nameInit,
-      initializeWith: nameInitWith,
-      initializeWithHyphen: config.initializeWithHyphen,
-      nameAsSortOrder,
-      sortSeparator,
-      demoteNonDroppingParticle,
-      index: i,
-      nameParts,
-    })
+    return render(name, i, form)
   })
 
   // The first names a bibliography entry renders: its subsequent-author-substitute (subsequentAuthor)
@@ -141,7 +154,7 @@ export function formatNames(names, config = {}) {
   }
 
   // Handle et-al-use-last: "A, B, … Z" pattern (no "and" connector)
-  if (truncated && etAlUseLast) {
+  if (ellipsis) {
     const init = formatted.slice(0, -1) // first N names
     const last = formatted[formatted.length - 1]
     return (init.length > 0 ? init.join(delimiter) + delimiter : '') + '\u2026 ' + last

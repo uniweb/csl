@@ -192,7 +192,7 @@ These are architecturally possible as registry plugins but not needed for web re
 
 ### Previously deferred, now implemented
 
-- **Full name disambiguation** (v0.6) — `disambiguate-add-givenname` (5 rules) + `disambiguate-add-names` in registry
+- **Full name disambiguation** (v0.6) — `disambiguate-add-givenname` (5 rules) + `disambiguate-add-names` in registry, as CSL 1.0.2 has them: given names first, then names. With all-names or primary-name, a name that renders like another person's, wherever each is cited, is expanded as far as it takes to tell it from each person an expansion tells apart (APA's "(J. Smith, 2020)" and "(A. Smith, 2019)"); a person is a full name without its periods and spaces. Cites still alike are told apart a step at a time (a by-cite name's initials, its full given name; a name added, then expanded), each kept where it splits them, so a name that is one person's in each cite stays as it is. A level of expansion is core's (`_disambig.givens`): 1 the long form as the style has it, 2 the full given name; with a "-with-initials" rule the long form alone, in initials where the style has no initialize-with ("J Smith"), told apart by its initials, as citeproc-js does. citeproc-js adds names before given names, where CSL expands given names first
 - **Cite collapsing** (v0.5 + v0.6) — Numeric range compression + author-date grouping (`collapse="year"/"year-suffix"/"year-suffix-ranged"`, `cite-group-delimiter`) in registry. The registry groups cites by the names they render, which a compiled style that groups its cites records (`_nn`), and the style renders the registry's plan for the cluster: the cites' order (`_ordered`), a cite without its names or with its year suffix alone, the delimiter before each (`_delim`, citeproc-js's rules)
 
 ## Web Display Styles
@@ -274,7 +274,6 @@ Run all tests: `npx vitest run`.
 
 ### Known defects
 
-- The registry expands given names before it adds names, where CSL adds names first, and it expands a cite's names from the first, where CSL expands only the names that differ: the CSL test suite's disambiguate_ByCiteIncremental1 cites "(T. S. Baines, H. W. Lightfoot, O. Benedettini, et al., 2009)" for "(Baines, Lightfoot, Benedettini, et al., 2009)".
 - The CSL locale files for Portuguese, which the compiler carries unchanged, give `edition` no gender, so its ordinal is the neuter one: pt-BR prints "2º ed." for "2ª ed." (and has a feminine ordinal for 1 only), and pt-PT, whose ordinals are all gendered, prints none, "2 ed.".
 - An "and" term that ends in a space of its own still gets the delimiter's spaces: the CSL test suite's Hebrew "ו" + U+2008 PUNCTUATION SPACE (name_HebrewAnd) joins "תפוח" and "תפוז" as `תפוח ו<U+2008> תפוז`, where the suite expects `תפוחו<U+2008>תפוז`.
 
