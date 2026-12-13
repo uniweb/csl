@@ -60,34 +60,52 @@ export function formatDate(date, config = {}, yearSuffix) {
   const month2 = dp2 && dp2.length > 1 ? dp2[1] : undefined
   const day2 = dp2 && dp2.length > 2 ? dp2[2] : undefined
 
-  // Format each requested date part
-  const result = []
-  for (const partCfg of dateParts) {
-    const val = formatDatePart(partCfg, { year, month, day, date }, { monthTerms, seasonTerms, locale })
-    if (val === '') continue
+  const terms = { monthTerms, seasonTerms, locale }
+  const start = { year, month, day, date }
+  const end = hasRange && { year: year2, month: month2, day: day2, date }
 
-    let out = val
-    if (hasRange) {
-      const val2 = formatDatePart(partCfg, {
-        year: year2, month: month2, day: day2, date,
-      }, { monthTerms, seasonTerms, locale })
-      if (val2 && val2 !== val) {
-        const rangeDelim = partCfg.rangeDelimiter || '\u2013'
-        out = val + rangeDelim + val2
-      }
-    }
-
-    if (yearSuffix?.s && partCfg.name === 'year') {
-      out += yearSuffix.s
+  // A range splits at the largest part that differs, of those the style renders and both dates
+  // have: it and the parts below it render for each date, around its range delimiter, and the
+  // parts above it once (CSL "Date Ranges"): "3–9 May 2000", "3 May–9 June 2000", "3 May 1999–9
+  // June 2000". The first date's last part has no suffix there, the second's first part no prefix.
+  // An end year 0 is an open range, "1987–". ⛔ Each part was a range of its own: "3–23
+  // August–October 1987–2003" for "3 August 1987–23 October 2003"
+  const both = end ? DATE_PARTS.filter((p) => dateParts.some((c) => c.name === p) && start[p] != null && end[p] != null && end[p] !== '') : []
+  const at = both.findIndex((p) => start[p] != end[p])
+  const ranged = at < 0 ? [] : both.slice(at)
+  const withSuffix = (cfg, val) => {
+    if (yearSuffix?.s && cfg.name === 'year') {
+      val += yearSuffix.s
       yearSuffix.s = ''
     }
-    if (partCfg.prefix) out = partCfg.prefix + out
-    if (partCfg.suffix) out = out + partCfg.suffix
-    result.push(out)
+    return val
   }
 
-  return result.join(delimiter)
+  const items = []
+  let run
+  for (const cfg of dateParts) {
+    const val = formatDatePart(cfg, start, terms)
+    if (val === '') continue
+    if (!ranged.includes(cfg.name)) {
+      items.push((cfg.prefix || '') + withSuffix(cfg, val) + (cfg.suffix || ''))
+      continue
+    }
+    if (!run) items.push(run = { start: [], end: [] })
+    run.start.push([cfg, val])
+    const val2 = +end.year ? formatDatePart(cfg, end, terms) : ''
+    if (val2) run.end.push([cfg, val2])
+  }
+  if (run) {
+    const last = run.start.length - 1
+    const from = run.start.map(([cfg, val], i) => (cfg.prefix || '') + val + (i < last ? cfg.suffix || '' : ''))
+    const to = run.end.map(([cfg, val], i) => (i ? cfg.prefix || '' : '') + withSuffix(cfg, val) + (cfg.suffix || ''))
+    const rangeDelim = dateParts.find((p) => p.name === ranged[0]).rangeDelimiter || '\u2013'
+    items[items.indexOf(run)] = from.join(delimiter) + rangeDelim + to.join(delimiter)
+  }
+  return items.join(delimiter)
 }
+
+const DATE_PARTS = ['year', 'month', 'day']
 
 /**
  * Format a single date part.

@@ -58,6 +58,34 @@ describe('formatDate', () => {
     })).toBe('2020\u20132024')
   })
 
+  // A range splits at the largest part that differs: it and the parts below it render for each
+  // date, those above it once (CSL "Date Ranges"), as citeproc-js renders them. ⛔ Each part was a
+  // range of its own: "May–June 2000–2001", "May–June 3–9, 2000", "3–9 May–June 1999–2000"
+  it('splits a range at the largest part that differs', () => {
+    const range = (a, b, cfg) => formatDate({ 'date-parts': [a, b] }, cfg)
+    const us = { dateParts: [{ name: 'month', suffix: ' ' }, { name: 'day', suffix: ', ' }, { name: 'year' }] }
+    const monthYear = { dateParts: [{ name: 'month', suffix: ' ' }, { name: 'year' }] }
+    const text = { dateParts: [{ name: 'day' }, { name: 'month' }, { name: 'year' }], delimiter: ' ' }
+    expect(range([2000, 5], [2001, 6], monthYear)).toBe('May 2000\u2013June 2001')
+    expect(range([2000, 5], [2000, 6], monthYear)).toBe('May\u2013June 2000')
+    expect(range([2000, 5, 3], [2000, 5, 9], us)).toBe('May 3\u20139, 2000')
+    expect(range([2000, 5, 3], [2000, 6, 9], us)).toBe('May 3\u2013June 9, 2000')
+    expect(range([1999, 5, 3], [2000, 6, 9], us)).toBe('May 3, 1999\u2013June 9, 2000')
+    expect(range([2000, 5, 3], [2000, 5, 9], text)).toBe('3\u20139 May 2000')
+    expect(range([2000, 5, 3], [2000, 6, 9], text)).toBe('3 May\u20139 June 2000')
+    expect(range([1999, 5, 3], [2000, 6, 9], text)).toBe('3 May 1999\u20139 June 2000')
+  })
+
+  // The range delimiter of the largest part that differs (CSL's example), and an open range, whose
+  // end year is 0. ⛔ "May–June 2008/2009", and "1987–0"
+  it('takes the range delimiter of the part it splits at, and an open range', () => {
+    const cfg = { dateParts: [{ name: 'day', suffix: ' ', rangeDelimiter: '-' }, { name: 'month', suffix: ' ' }, { name: 'year', rangeDelimiter: '/' }] }
+    expect(formatDate({ 'date-parts': [[2008, 5, 1], [2008, 5, 4]] }, cfg)).toBe('1-4 May 2008')
+    expect(formatDate({ 'date-parts': [[2008, 5], [2008, 7]] }, cfg)).toBe('May\u2013July 2008')
+    expect(formatDate({ 'date-parts': [[2008, 5], [2009, 6]] }, cfg)).toBe('May 2008/June 2009')
+    expect(formatDate({ 'date-parts': [[1987], [0]] }, { dateParts: [{ name: 'year' }] })).toBe('1987\u2013')
+  })
+
   // A cite's year suffix, when its style renders none, follows the first year that renders, after a
   // range's last one; a later date has none (CSL). ⛔ No suffix: "2020\u20132024"
   it('puts a year suffix after the first year it renders', () => {

@@ -91,6 +91,16 @@ formatDate(
 // → "2024, March 15"
 ```
 
+A range (two date-parts arrays) splits at the largest part that differs: that part and the ones below it render for each date, around that part's `rangeDelimiter` (an en dash by default), and the parts above it once, as CSL says. An end year of 0 is an open range.
+
+```javascript
+const us = { dateParts: [{ name: 'month', suffix: ' ' }, { name: 'day', suffix: ', ' }, { name: 'year' }] }
+formatDate({ 'date-parts': [[2000, 5, 3], [2000, 5, 9]] }, us)  // → "May 3–9, 2000"
+formatDate({ 'date-parts': [[2000, 5, 3], [2000, 6, 9]] }, us)  // → "May 3–June 9, 2000"
+formatDate({ 'date-parts': [[1999, 5, 3], [2000, 6, 9]] }, us)  // → "May 3, 1999–June 9, 2000"
+formatDate({ 'date-parts': [[1987], [0]] }, { dateParts: [{ name: 'year' }] })  // → "1987–"
+```
+
 ### Text-case transforms
 
 All transforms respect `<span class="nocase">` protection in CSL-JSON values — brand names like "iPhone" and chemical terms like "pH" are preserved.
