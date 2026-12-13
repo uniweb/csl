@@ -529,9 +529,10 @@ export function createRegistry(style, options = {}) {
 
   /**
    * A style's disambiguate="true" is true for every cite that renders like another once the names,
-   * the given names and the year suffixes are added (CSL tries it last), and for its entry in the
-   * bibliography, as citeproc-js renders them: MLA's "(Smith, Book One 23)" and "(Smith, Book Two
-   * 45)" for two works of Jane Smith's, and the three of a group, two of them with one title.
+   * the given names and the year suffixes are added, as citeproc-js tries it (CSL 1.0.2 lists it
+   * before year suffixes, where its cs:if has it last), and for its entry in the bibliography, as
+   * citeproc-js renders them: MLA's "(Smith, Book One 23)" and "(Smith, Book Two 45)" for two works
+   * of Jane Smith's, and the three of a group, two of them with one title.
    * ⛔ It was false: "(Smith 23)" and "(Smith 45)"
    */
   function applyConditionDisambig() {
