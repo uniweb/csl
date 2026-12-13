@@ -277,11 +277,11 @@ export interface StyleMeta {
   givennameDisambiguationRule?: 'by-cite' | 'all-names' | 'all-names-with-initials' | 'primary-name' | 'primary-name-with-initials'
   /** Cite collapsing mode */
   collapse?: 'citation-number' | 'year' | 'year-suffix' | 'year-suffix-ranged'
-  /** Citation layout delimiter (used in collapsed output) */
+  /** The citation layout's delimiter between cites, where it has one: none where it has none (CSL) */
   citationLayoutDelimiter?: string
-  /** Citation layout prefix (used in collapsed output reconstruction) */
+  /** The citation layout's prefix */
   citationLayoutPrefix?: string
-  /** Citation layout suffix (used in collapsed output reconstruction) */
+  /** The citation layout's suffix */
   citationLayoutSuffix?: string
   /** Cite group delimiter for collapsed author-date citations */
   citeGroupDelimiter?: string

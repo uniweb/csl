@@ -235,7 +235,7 @@ export function createRegistry(style, options = {}) {
    */
   function groupCitation(resolvedCites, ctx, collapseMode) {
     const meta = style.meta || {}
-    const layoutDelim = meta.citationLayoutDelimiter || '; '
+    const layoutDelim = meta.citationLayoutDelimiter ?? ''
     const groupDelim = meta.citeGroupDelimiter
     const afterCollapse = meta.afterCollapseDelimiter
     const suffixDelim = groupDelim ?? meta.yearSuffixDelimiter ?? layoutDelim

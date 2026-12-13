@@ -541,8 +541,8 @@ function buildMeta(ast) {
     meta.collapse = ast.citation.collapseAttr
   }
 
-  // Expose citation layout delimiter for collapsed output
-  if (ast.citation?.layout?.delimiter) {
+  // The citation layout's delimiter, where it has one, for the registry's cite grouping
+  if (ast.citation?.layout?.delimiter != null) {
     meta.citationLayoutDelimiter = ast.citation.layout.delimiter
   }
 
@@ -557,7 +557,7 @@ function buildMeta(ast) {
     meta.afterCollapseDelimiter = ast.citation.afterCollapseDelimiter
   }
 
-  // Expose citation layout prefix/suffix for collapsing reconstruction
+  // The citation layout's prefix and suffix
   if (ast.citation?.layout?.prefix != null) {
     meta.citationLayoutPrefix = ast.citation.layout.prefix
   }
@@ -683,7 +683,10 @@ function generateCitation(citNode, ctx) {
 
   const layout = citNode.layout
   const body = generateChildren(layout.children, ctx, '    ')
-  const citeDelimiter = layout.delimiter ? JSON.stringify(layout.delimiter) : '"; "'
+  // The cites apart by the layout's delimiter, none where it has none (CSL; citeproc-js's
+  // layout_delimiter ""). ⛔ "; ": wikipedia-templates' "</ref>; <ref>", spip-cite's "(Smith 2020) ;
+  // (Brown 2022)" for its own space between them
+  const citeDelimiter = JSON.stringify(layout.delimiter ?? '')
   const sortCode = citNode.sort ? generateSortFunction(citNode.sort, 'citationSort', 'CITE_SORT_KEYS', 'CIT_NAME_OPTS') : ''
 
   // The citation's <sort> orders its cites (CSL), keeping the order they are given in where its keys

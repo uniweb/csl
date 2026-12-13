@@ -1063,6 +1063,22 @@ describe('a cite\'s position', () => {
   })
 })
 
+describe('the cites of a citation', () => {
+  // Apart by the layout's delimiter, none where it has none (CSL), as citeproc-js joins them.
+  // ⛔ "; ": wikipedia-templates' "</ref>; <ref>", spip-cite's "(Smith 2020) ; (Brown 2022)"
+  it('joins them with nothing where the layout has no delimiter', async () => {
+    const style = (attrs) => compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Delimiter</title><id>delimiter</id></info>
+  <citation><layout${attrs}><text variable="title" prefix="&lt;ref>" suffix="&lt;/ref>"/></layout></citation>
+</style>`)
+    const cites = [{ item: { type: 'book', title: 'A' } }, { item: { type: 'book', title: 'B' } }]
+    expect((await style('')).citation(cites).text).toBe('<ref>A</ref><ref>B</ref>')
+    expect((await style(' delimiter=""')).citation(cites).text).toBe('<ref>A</ref><ref>B</ref>')
+    expect((await style(' delimiter=", "')).citation(cites).text).toBe('<ref>A</ref>, <ref>B</ref>')
+  })
+})
+
 describe('cite grouping', () => {
   const style = (yearSuffix) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
