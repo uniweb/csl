@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { formatNames, subsequentAuthor } from '../src/names.js'
+import { stripFormatting, toHtml } from '../src/html.js'
 
 describe('formatNames', () => {
   it('returns empty string for null/empty input', () => {
@@ -399,6 +400,23 @@ describe('a name\'s parts', () => {
     expect(formatNames([gogh, humboldt, king], { form: 'short', and: 'text', andTerm: 'and' })).toBe('van Gogh, Humboldt, and King')
   })
 
+  // A name's markup, as citeproc-js reads it: the CSL test suite's institution, and its bold family
+  // and given names. A given name that is initialized has its initials without it.
+  // ⛔ Its tags printed: "Center <sup>for</sup> History", "&lt;sup&gt;" in HTML, and "<b>John</b>" stayed whole
+  it('reads the markup in each part, but in the initials of a given name', () => {
+    const center = formatNames([{ family: 'Center <sup>for</sup> History <sub>and</sub> New Media', given: '', isInstitution: 1 }])
+    expect(stripFormatting(center)).toBe('Center for History and New Media')
+    expect(toHtml(center)).toBe('Center <sup>for</sup> History <sub>and</sub> New Media')
+    expect(toHtml(formatNames([{ literal: '<i>Nature</i> Editors' }]))).toBe('<i>Nature</i> Editors')
+    const doe = { family: '<b>Doe</b>', given: '<b>John</b> Quiggly' }
+    expect(toHtml(formatNames([doe], { nameAsSortOrder: 'all' }))).toBe('<b>Doe</b>, <b>John</b> Quiggly')
+    expect(toHtml(formatNames([doe], { nameAsSortOrder: 'all', initializeWith: '. ' }))).toBe('<b>Doe</b>, J. Q.')
+    expect(toHtml(formatNames([{ ...doe, given: '<b>John</b>-Quiggly' }], { nameAsSortOrder: 'all', initializeWith: '. ' }))).toBe('<b>Doe</b>, J.-Q.')
+    // A nocase span is not kept, and a "<" that is no tag stays text
+    expect(formatNames([{ family: '<span class="nocase">de</span> Gaulle', given: 'Charles' }])).toBe('Charles de Gaulle')
+    expect(formatNames([{ literal: 'A<B Corp' }])).toBe('A<B Corp')
+  })
+
   it('joins a particle that ends in an apostrophe or a hyphen with no space, but Italian de\'', () => {
     const alembert = { family: 'Alembert', given: 'Jean', 'non-dropping-particle': 'd\u2019' }
     expect(formatNames([alembert])).toBe('Jean d\u2019Alembert')
@@ -529,6 +547,11 @@ describe('a name list as a sort key', () => {
   // given name: so citeproc-js sorts them, "The Lancet" under T and "Madonna" under M
   it('sorts a literal name as written and a name with only a given name by it', () => {
     expect(formatNames([{ literal: 'The Lancet' }, { given: 'Madonna' }], { sortKey: true })).toBe('The Lancet||||Madonna|||')
+  })
+
+  // A name's markup is not in its sort key
+  it('sorts a name without its markup', () => {
+    expect(formatNames([{ family: '<b>Doe</b>', given: '<i>John</i>' }, { literal: 'Center <sup>for</sup> Media' }], { sortKey: true })).toBe('Doe||John||Center for Media|||')
   })
 })
 

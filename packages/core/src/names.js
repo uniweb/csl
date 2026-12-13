@@ -28,6 +28,8 @@
  * @param {Array} [config.nameParts] - Per-part formatting [{name:'family', textCase:'uppercase', ...}]
  * @returns {string} Formatted name string
  */
+import { readMarkup } from './markup.js'
+import { stripNocaseSpans } from './text.js'
 export function formatNames(names, config = {}) {
   if (!names || !names.length) return ''
   names = names.map(readName)
@@ -88,13 +90,13 @@ export function formatNames(names, config = {}) {
   // Handle form="count" — return number of names
   if (form === 'count') return String(displayNames.length)
 
-  // A sort key has the names apart, no "and" and no et-al term (CSL)
+  // A sort key has the names apart, no "and" and no et-al term (CSL), and no formatting
   if (config.sortKey) {
     return displayNames.map((name) => nameSortKey(name, {
       form,
       initials: (str) => initializeWith != null && str ? initializeGiven(str, initializeWith, !initialize, config.initializeWithHyphen) : str,
       demote: config.demoteNonDroppingParticle !== 'never',
-    })).join('|')
+    })).join('|').replace(FORMATTING, '')
   }
 
   // A name's form at a level of expansion: [form, initialize, initializeWith]. In full, the given
@@ -211,10 +213,29 @@ export function formatNames(names, config = {}) {
  * "Doe, J. J." for "Doe, J., Jr."
  */
 function readName(name) {
+  name = readNameMarkup(name)
   if (/^".+"$/.test(name.family)) return { ...name, family: name.family.slice(1, -1) }
   const parse = name['parse-names'] ?? true
   const m = !name.suffix && parse && parse !== 'false' && /^(.*?)\s*,(!*)\s*(.*)$/.exec(name.given)
   return m ? { ...name, given: m[1], suffix: m[3], 'comma-suffix': name['comma-suffix'] || m[2] === '!' } : name
+}
+
+/** The formatting tokens of a value's markup (core's readMarkup) */
+const FORMATTING = /[\uE000-\uE00D]/g
+
+const NAME_PARTS = ['family', 'given', 'literal', 'suffix', 'dropping-particle', 'non-dropping-particle']
+
+/**
+ * A name's markup, in each of its parts, as citeproc-js reads it: an institution's "Center
+ * <sup>for</sup> History" in superscript, "<b>Doe</b>" in bold. A given name that is initialized
+ * has its initials without it, and a nocase span is not kept: a name is not cased as a title is.
+ * ⛔ Its tags printed: "Center <sup>for</sup> History" in the text, "&lt;sup&gt;" in HTML
+ */
+function readNameMarkup(name) {
+  if (!NAME_PARTS.some((part) => typeof name[part] === 'string' && name[part].includes('<'))) return name
+  const read = { ...name }
+  for (const part of NAME_PARTS) if (typeof read[part] === 'string') read[part] = stripNocaseSpans(readMarkup(read[part]))
+  return read
 }
 
 // A term in a script that puts no spaces between words, Chinese or Japanese, has none around it
@@ -302,7 +323,7 @@ function formatSingleName(name, opts) {
   const asGiven = (str) => applyNamePartFormatting(str, givenPart)
   // A given name's initials, with initialize-with ("John Andrew": "J. A." with ". ", "JA" with "");
   // with initialize="false", its initials alone take initialize-with
-  const initials = (str) => initializeWith != null && str ? initializeGiven(str, initializeWith, !initialize, initializeWithHyphen) : str
+  const initials = (str) => initializeWith != null && str ? initializeGiven(str.replace(FORMATTING, ''), initializeWith, !initialize, initializeWithHyphen) : str
 
   // A literal name (an institution's) is formatted as a family name
   if (name.literal) return asFamily(name.literal)
@@ -313,7 +334,7 @@ function formatSingleName(name, opts) {
   const family = asFamily(name.family)
   if (!GIVEN_FIRST.test(name.family)) {
     if (form === 'short' || !given) return family
-    if (!GIVEN_FIRST.test(given.charAt(0))) return family + asGiven(given)
+    if (!GIVEN_FIRST.test(given.replace(FORMATTING, '').charAt(0))) return family + asGiven(given)
     return family + ' ' + asGiven(initials(given))
   }
 
@@ -323,7 +344,7 @@ function formatSingleName(name, opts) {
   const dp = asGiven(dpRaw)
   // A suffix's abbreviation takes initialize-with as an initial does, as in citeproc-js: "Jr." is
   // "Jr" with initialize-with=""
-  const suffix = name.suffix && initializeWith != null ? initializeGiven(name.suffix, initializeWith, true, initializeWithHyphen) : name.suffix || ''
+  const suffix = name.suffix && initializeWith != null ? initializeGiven(name.suffix.replace(FORMATTING, ''), initializeWith, true, initializeWithHyphen) : name.suffix || ''
   // The non-dropping particle and the family name: "van Gogh"
   const familyName = ndp ? ndp + glue(ndpRaw) + family : family
 
