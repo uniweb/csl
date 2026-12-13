@@ -70,7 +70,7 @@ const EXPECTED = {
       article: 'Smith, J. A., Jones, B. C., & Brown, C. (2024). Neural correlates of consciousness. Nature Neuroscience, 27(3), 45\u201167. https://doi.org/10.1038/nn.2024',
       book: 'Norman, D., Draper, S., Lewis, C., Rhodes, D., Grudin, J., Zhang, W., Kay, A., & Hutchins, E. (2013). The design of everyday things (2ᵉ éd., Vol. 3). Basic Books.',
       chapter: 'LeCun, Y. (2016). Deep learning fundamentals. In I. Goodfellow & Y. Bengio (Éds.), Deep learning (1ʳᵉ éd., p. 145\u2011189). MIT Press.',
-      webpage: 'Writer, W. (s.\u00a0d.). How to cite a web page. Example Site. Consulté 1 février 2024, à l\'adresse https://example.org/cite',
+      webpage: 'Writer, W. (s.\u00a0d.). How to cite a web page. Example Site. Consulté 1 février 2024, à l\u2019adresse https://example.org/cite',
       cite: '(Norman et al., 2013; Smith et al., 2024)',
     },
     'de-DE': {

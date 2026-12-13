@@ -107,6 +107,22 @@ describe('localize: CSL 1.0.2 locale fallback', () => {
   it('refuses a string, which is not a pack', () => {
     expect(() => localize('fr-FR', EN)).toThrow(/the string "fr-FR"/)
   })
+
+  // A term's straight apostrophes are curly, as citeproc-js prints them, its gendered forms' too; a
+  // quotation mark's own term is a quote. ⛔ "à l'adresse", "pagina's", "п'яте"
+  it('curls the straight apostrophes in its terms', () => {
+    const pack = {
+      version: 1, lang: 'xx-XX',
+      terms: { from: "à l'adresse", page: { single: 'pagina', multiple: "pagina's" }, 'open-inner-quote': "'", 'close-inner-quote': "'" },
+      variants: { 'long-ordinal-05': { masculine: "п'ятий", feminine: "п'ята" } },
+    }
+    const L = localize(pack, EN)
+    expect(getTerm(L, 'from')).toBe('à l\u2019adresse')
+    expect(getTerm(L, 'page', true)).toBe('pagina\u2019s')
+    expect(L.v['long-ordinal-05']).toEqual({ masculine: 'п\u2019ятий', feminine: 'п\u2019ята' })
+    expect(getTerm(L, 'open-inner-quote')).toBe("'")
+    expect(getTerm(L, 'close-inner-quote')).toBe("'")
+  })
 })
 
 describe('labelTerm', () => {

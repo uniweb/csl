@@ -123,7 +123,7 @@ export function localize(pack, base, own = {}) {
   layer = mergeLayers(layer, own[language])
   if (lang !== language) layer = mergeLayers(layer, own[lang])
 
-  const t = layer.terms
+  const t = curly(layer.terms)
   const options = layer.options || {}
   const months = {}
   for (let i = 1; i <= 12; i++) months[i] = text(t['month-' + pad2(i)])
@@ -132,7 +132,7 @@ export function localize(pack, base, own = {}) {
   return {
     lang,
     t,
-    v: layer.variants,
+    v: curly(layer.variants),
     m: layer.match,
     g: layer.genders,
     df: layer.dates,
@@ -321,6 +321,25 @@ function quoteClass(close, closeInner) {
 
 function text(term) {
   return typeof term === 'string' ? term : term?.single || ''
+}
+
+/**
+ * Terms with their straight apostrophes curly, as citeproc-js prints a term's ("à l’adresse", "opera
+ * d’arte", "pagina’s", "інтерв’ю"), and a value's (readQuotes); not a quotation mark's own term,
+ * which is a quote (he-IL's inner quotes). ⛔ "Disponible à l'adresse", "pagina's"
+ */
+function curly(terms) {
+  const out = {}
+  for (const key in terms) out[key] = /quote/.test(key) ? terms[key] : curlyTerm(terms[key])
+  return out
+}
+
+function curlyTerm(term) {
+  if (typeof term === 'string') return term.includes("'") ? term.replace(/'/g, '\u2019') : term
+  if (!term || typeof term !== 'object') return term
+  const out = {}
+  for (const key in term) out[key] = curlyTerm(term[key])
+  return out
 }
 
 function pad2(n) {
