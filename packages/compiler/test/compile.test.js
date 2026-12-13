@@ -724,6 +724,65 @@ describe('punctuation where elements meet', () => {
   })
 })
 
+describe('quotations', () => {
+  const style = (lang) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="${lang}">
+  <info><title>Quotations</title><id>quotations</id></info>
+  <macro name="title">
+    <choose>
+      <if type="book"><text variable="title" font-style="italic"/></if>
+      <else><text variable="title" quotes="true"/></else>
+    </choose>
+  </macro>
+  <macro name="passphrase"><text value="Speak, &quot;friend&quot; of mine"/></macro>
+  <citation><layout delimiter="; ">
+    <group delimiter=", "><text macro="passphrase" quotes="true"/><text variable="locator"/></group>
+  </layout></citation>
+  <bibliography><sort><key macro="title"/></sort><layout>
+    <group delimiter=", "><text variable="title" quotes="true"/><text variable="title"/><text variable="URL"/></group>
+  </layout></bibliography>
+</style>`
+  const article = (title) => ({ type: 'article-journal', title })
+
+  // A value's quotations, straight quotes or curly double ones, are set in the locale's quotes, as
+  // citeproc-js sets them: the outer ones, or the inner ones in a quotation, by depth; an apostrophe
+  // is a curly one. A link's stay as written, for it to work. ⛔ They were as written: "“A "quoted"
+  // phrase and don't,” A "quoted" phrase and don't" in en-US, "„A "quoted" phrase and don't“" in de-DE
+  it("sets a value's quotations in the locale's quotes, the inner ones by depth", async () => {
+    const quoted = article('A "quoted" phrase and don\'t')
+    const nested = article('Outer "inner \'deep\' text" end')
+    const en = await compileAndEval(style('en-US'))
+    expect(en.bibliography(quoted).text).toBe('“A ‘quoted’ phrase and don’t,” A “quoted” phrase and don’t')
+    expect(en.bibliography(nested).text).toBe('“Outer ‘inner “deep” text’ end,” Outer “inner ‘deep’ text” end')
+    expect(en.bibliography(article('A “curly” one')).text).toBe('“A ‘curly’ one,” A “curly” one')
+    expect(en.bibliography({ ...article("It's"), URL: "https://example.org/it's" }).text).toBe("“It’s,” It’s, https://example.org/it's")
+    expect(en.bibliography(quoted).html).toBe('<div class="csl-entry"><span class="csl-title">“A ‘quoted’ phrase and don’t,”</span> '
+      + '<span class="csl-title">A “quoted” phrase and don’t</span></div>')
+    const de = await compileAndEval(style('de-DE'))
+    expect(de.bibliography(quoted).text).toBe('„A ‚quoted‘ phrase and don’t“, A „quoted“ phrase and don’t')
+    const fr = await compileAndEval(style('fr-FR'))
+    expect(fr.bibliography(nested).text)
+      .toBe('«\u00a0Outer “inner «\u00a0deep\u00a0» text” end\u00a0», Outer «\u00a0inner “deep” text\u00a0» end')
+  })
+
+  // A style's own text and a locator are read the same way: the suite's flipflop_QuotesNodeLevelMarkup
+  // and bugreports_MovePunctuationInsideQuotesForLocator. ⛔ "“Speak, "friend" of mine,” s.v.
+  // "gargoyle""
+  it('sets the quotations of a text value and of a locator', async () => {
+    const en = await compileAndEval(style('en-US'))
+    const cite = { item: article('A'), locator: 's.v. "gargoyle"', label: 'sub verbo' }
+    expect(en.citation([cite]).text).toBe('“Speak, ‘friend’ of mine,” s.v. “gargoyle”')
+  })
+
+  // A title the style quotes sorts by its words in every locale. ⛔ In French its key began with
+  // the quote and its no-break space, "«|Zeta|»", which sorted before every letter: « Zeta » first
+  it('sorts a quoted title by its words', async () => {
+    const fr = await compileAndEval(style('fr-FR'))
+    const items = [article('Zeta'), { type: 'book', title: 'Alpha' }]
+    expect(items.sort((a, b) => fr.bibliographySort(a, b, {})).map((item) => item.title)).toEqual(['Alpha', 'Zeta'])
+  })
+})
+
 describe('cite grouping', () => {
   const style = (yearSuffix) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">

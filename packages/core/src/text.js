@@ -8,17 +8,17 @@
  * `<span class="nocase">...</span>` to protect text from case transforms.
  * Protected regions are preserved as-is during transformation, then the
  * span tags are stripped from the final output. Protected regions may
- * contain PUA formatting tokens (U+E000-E00D, U+E020-E022).
+ * contain PUA formatting tokens (U+E000-E00F, U+E020-E022).
  */
 
 // Regex to split on nocase spans — captures the protected content
 const NOCASE_RE = /<span class="nocase">([\s\S]*?)<\/span>/g
 
-// A case transform reads through the formatting and semantic tokens in a string (U+E000-E00D,
+// A case transform reads through the formatting and semantic tokens in a string (U+E000-E00F,
 // U+E020-E022): its first character is the first past them, and a word that ends in a colon may
 // close tokens after it. A semantic open's class name is set aside first (applyTextCase).
-const FIRST_CHAR = /^([\uE000-\uE00D\uE020-\uE022]*)(.)/su
-const ENDS_WITH_COLON = /:[\uE000-\uE00D\uE020-\uE022]*$/
+const FIRST_CHAR = /^([\uE000-\uE00F\uE020-\uE022]*)(.)/su
+const ENDS_WITH_COLON = /:[\uE000-\uE00F\uE020-\uE022]*$/
 // A word without the punctuation and the tokens around it, for the tests that read its letters
 const EDGES = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu
 
@@ -130,7 +130,7 @@ const WORD_PARTS = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su
 
 /** A word that closes on a colon, a question mark or an exclamation mark, maybe before formatting
  * tokens or markup: the next word starts a subtitle or a sentence. */
-const ENDS_A_PHRASE = /[:?!][\uE000-\uE00D\uE020-\uE022\uE030]*$/
+const ENDS_A_PHRASE = /[:?!][\uE000-\uE00F\uE020-\uE022\uE030]*$/
 
 /** What joins the parts of a compound word: a hyphen, a dash, a slash. */
 const COMPOUND = /([-\u2010\u2011\u2013\u2014/])/

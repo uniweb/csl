@@ -9,6 +9,7 @@ export {
   capitalize,
   stripNocaseSpans,
   readMarkup,
+  readQuotes,
   ordinal,
   longOrdinal,
   roman,

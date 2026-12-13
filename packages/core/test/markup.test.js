@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readMarkup } from '../src/markup.js'
+import { readMarkup, readQuotes } from '../src/markup.js'
 import { applyTextCase, stripNocaseSpans } from '../src/text.js'
 import { stripFormatting, toHtml } from '../src/html.js'
 
@@ -11,6 +11,7 @@ const SUP = ['', '']
 const SUB = ['', '']
 const ND = ['', '']
 const NC = ['<span class="nocase">', '</span>']
+const Q = ['\uE00E', '\uE00F']
 
 // A CSL-JSON value's markup, as citeproc-js reads it and Zotero writes it.
 // ⛔ It was text: "The <i>Homo sapiens</i> genome" in the text, "&lt;i&gt;" in HTML
@@ -60,5 +61,41 @@ describe('readMarkup', () => {
     expect(toHtml(applyTextCase(readMarkup('10<sup>th</sup> anniversary'), 'title'))).toBe('10<sup>th</sup> Anniversary')
     expect(toHtml(applyTextCase(readMarkup('my <sc>small caps phrase</sc> in a title'), 'title')))
       .toBe('My <span class="csl-sc">small caps phrase</span> in a Title')
+  })
+})
+
+// A value's quotations, as citeproc-js reads them, for a style to set in its locale's quotes.
+// ⛔ They stayed as written, straight: “A "Quoted" Phrase” for “A ‘Quoted’ Phrase”
+describe('readQuotes', () => {
+  it('reads each pair of straight quotes, or of curly double quotes, into quotation tokens', () => {
+    expect(readQuotes('A "quoted" phrase')).toBe(`A ${Q[0]}quoted${Q[1]} phrase`)
+    expect(readQuotes("a 'single' one")).toBe(`a ${Q[0]}single${Q[1]} one`)
+    expect(readQuotes('the “curly” one')).toBe(`the ${Q[0]}curly${Q[1]} one`)
+    expect(readQuotes(`"one 'two "three" two' one"`)).toBe(`${Q[0]}one ${Q[0]}two ${Q[0]}three${Q[1]} two${Q[1]} one${Q[1]}`)
+    expect(readQuotes('(and "this")')).toBe(`(and ${Q[0]}this${Q[1]})`)
+  })
+
+  it('reads a straight apostrophe as a curly one', () => {
+    expect(readQuotes("don't")).toBe('don’t')
+    expect(readQuotes("the students' books")).toBe('the students’ books')
+    expect(readQuotes("the '90s")).toBe('the ’90s')
+    expect(readQuotes("l'État")).toBe('l’État')
+  })
+
+  it('leaves a double quote it pairs with none, and curly single quotes, as written', () => {
+    expect(readQuotes('a 5" screen')).toBe('a 5" screen')
+    expect(readQuotes('a ‘single’ one')).toBe('a ‘single’ one')
+    expect(readQuotes('mixed “curly" ends')).toBe('mixed “curly" ends')
+  })
+
+  it('passes over the tags and the tokens in a value', () => {
+    expect(readQuotes('<span class="nocase">"iPhone"</span> reviews')).toBe(`<span class="nocase">${Q[0]}iPhone${Q[1]}</span> reviews`)
+    expect(readQuotes(readMarkup('<i>"Quoted"</i> and <i>it</i>\'s'))).toBe(`${I[0]}${Q[0]}Quoted${Q[1]}${I[1]} and ${I[0]}it${I[1]}’s`)
+    expect(readQuotes("x < y and 'z' > w")).toBe(`x < y and ${Q[0]}z${Q[1]} > w`)
+  })
+
+  it('is English quotes where no style sets them', () => {
+    expect(stripFormatting(readQuotes('A "quoted" phrase'))).toBe('A “quoted” phrase')
+    expect(toHtml(readQuotes('A "quoted" phrase'))).toBe('A “quoted” phrase')
   })
 })

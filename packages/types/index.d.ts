@@ -605,6 +605,14 @@ export declare function stripNocaseSpans(str: string): string
  */
 export declare function readMarkup(value: string | number | null | undefined): string
 
+/**
+ * A value's quotations as the quote tokens U+E00E … U+E00F, as citeproc-js reads them: each pair of
+ * straight quotes ("…", '…') or of curly double quotes (“…”). A compiled style sets them in its
+ * locale's quotes, outer or inner by depth; toHtml and stripFormatting print English double
+ * quotes. A straight apostrophe is a curly one ("don’t", "the ’90s").
+ */
+export declare function readQuotes(str: string): string
+
 /** Format a number as an ordinal (1st, 2nd, etc.) */
 export declare function ordinal(n: number, config?: { locale?: string; gender?: string; form?: string }): string
 

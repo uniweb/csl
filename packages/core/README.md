@@ -244,6 +244,19 @@ It reads each pair of `<i>`, `<b>`, `<sc>`, `<sup>`, `<sub>`, `<span style="font
 .csl-nodecor { font-style: normal; font-weight: normal; font-variant: normal; }
 ```
 
+#### `readQuotes(str)`
+
+Read a value's quotations, as citeproc-js reads them, into the quotation tokens (U+E00E … U+E00F) a compiled style sets in its locale's quotes: the outer ones, or the inner ones in a quotation, by depth, with those `quotes="true"` adds. Compiled styles read every `<text variable>` value through it, after `readMarkup`, but a link or an identifier (URL, DOI, PMID, PMCID, ISBN, ISSN):
+
+```javascript
+import { readQuotes, stripFormatting } from '@citestyle/core'
+
+stripFormatting(readQuotes(`A "quoted" phrase and don't`)) // 'A “quoted” phrase and don’t'
+// In a title the style quotes, in en-US: “A ‘quoted’ phrase and don’t”; in de-DE: „A ‚quoted‘ phrase and don’t“
+```
+
+It reads each pair of straight quotes (`"…"`, `'…'`) that opens at the start or after a space or a bracket, and each pair of curly double quotes (`“…”`). A straight apostrophe, between two letters or one that closes nothing, is a curly one (`don’t`, `the students’ books`, `the ’90s`). A straight double quote without its pair (`a 5" screen`) and curly single quotes stay as written. Where no style sets them, `toHtml` and `stripFormatting` print the tokens as `“` and `”`.
+
 #### `escapeHtml(str)`
 
 Escape `&`, `<`, `>`, `"`, `'` for safe HTML interpolation. Used internally by compiled styles for all variable output.

@@ -18,6 +18,8 @@
  * small caps, a superscript, a subscript or no decoration holds is not cased either, as in
  * citeproc-js ("10<sup>th</sup>" in a title): it goes in a nocase span, unless it is in one. A tag
  * without its pair, or none of these ("a <b"), is left as written: text, which HTML escapes.
+ *
+ * readQuotes reads a value's quotations into the quotation tokens, U+E00E … U+E00F.
  */
 
 /** The tags readMarkup reads: an element of its own, or a span, which its attributes say */
@@ -69,4 +71,44 @@ export function readMarkup(value) {
     const token = kind === 'nocase' ? '' : String.fromCharCode(0xe000 + AT[kind] + close)
     return close ? token + nocase : nocase + token
   })
+}
+
+/**
+ * A CSL-JSON value's quotations, as citeproc-js reads them: each pair of straight quotes ("…" or
+ * '…') or of curly double quotes (“…”) becomes the quote tokens U+E00E … U+E00F, which a compiled
+ * style sets in its locale's quotes by depth, with those it adds itself (quotes="true"): a
+ * quotation in a quoted title takes the inner quotes, “A ‘quoted’ phrase”. A straight quote opens
+ * at the start or after a space or a bracket, and closes the last one of its kind still open. A
+ * straight apostrophe, between two letters or one that closes nothing, is a curly one ("don’t",
+ * "the students’ books", "the ’90s"); a straight double quote that pairs with none stays (a 5"
+ * screen), and curly single quotes are left as written. Tags and tokens in the value are passed
+ * over. ⛔ Quotes stayed as written: “A "Quoted" Phrase” for “A ‘Quoted’ Phrase”
+ *
+ * @param {string} str - a value, read by readMarkup
+ * @returns {string}
+ */
+export function readQuotes(str) {
+  if (!/["'“”]/.test(str)) return str
+  // The value's characters and the tags left in it, and the indexes of those that print: not a
+  // tag, nor a token
+  const out = str.match(/<\/?[a-z][^<>]*>|[^]/giu)
+  const at = out.flatMap((c, i) => (/^<.|^[\uE000-\uF8FF]$/u.test(c) ? [] : i))
+  const open = []
+  const letter = (k) => /^[\p{L}\p{N}]/u.test(out[at[k]] || '')
+  const apostrophe = ([kind, i]) => kind === "'" && (out[i] = '’')
+  at.forEach((i, k) => {
+    const c = out[i]
+    const kind = c === '”' ? '“' : c
+    if (!'"\'“'.includes(kind)) return
+    if (c === "'" && letter(k - 1) && letter(k + 1)) return (out[i] = '’')
+    if (c === '“' || (c !== '”' && /^[\s([{]?$/.test(out[at[k - 1]] || ''))) return open.push([kind, i])
+    // A double quote closes the last one open, those still open after it set aside
+    while (c !== "'" && open.length && open.at(-1)[0] !== kind) apostrophe(open.pop())
+    if (open.at(-1)?.[0] === kind) {
+      out[open.pop()[1]] = '\uE00E'
+      out[i] = '\uE00F'
+    } else apostrophe([kind, i])
+  })
+  open.forEach(apostrophe)
+  return out.join('')
 }
