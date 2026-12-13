@@ -389,14 +389,22 @@ const PUNCTUATION = `function _normalizePunctuation(str, L) {
         run.replace(/[^.,]/g, '').replace(/([.,])\\1+/g, '$1') + q + run.replace(/[.,]/g, ''))
       .replace(new RegExp('([.!?])(' + F + ')([.,])(' + F + ')(\\uE00F)', 'g'), '$1$2$4$5')
   }
+  // A period after a period, a question mark or an exclamation mark, through the tokens between
+  // them and a quotation's close, is dropped, as citeproc-js merges them where elements meet
+  // ("Inc..", "Why?.", en-GB's "‘Why?’.", Lancet's "145–89...", ABNT's "ed..."); not one inside a
+  // word, a letter or a digit right after it (a link's "?.json"). An ellipsis in a value, inside
+  // its span, is set aside (U+E0FF) and keeps its three ("Wait... what", "What?..."). ⛔ Two
+  // periods merged, a third left ("145–89.."), and an ellipsis lost its periods ("Wait. what")
+  str = str
+    .replace(/\\.\\.\\./g, (m, i, s) => (s.lastIndexOf('\\uE020', i) > s.lastIndexOf('\\uE022', i) ? '\\uE0FF' : m))
+    .replace(new RegExp('(?<=[.!?\\uE0FF](?:' + T + ')*)\\\\.(?![\\\\p{L}\\\\p{N}])', 'gu'), '')
+    .replace(/\\uE0FF/g, '...')
   // Each quotation in the locale's quotes, the inner ones in another: “A ‘quoted’ phrase”
   let depth = 0
   str = str.replace(/[\\uE00E\\uE00F]/g, (t) => t === '\\uE00E'
     ? (depth++ % 2 ? L.t['open-inner-quote'] ?? '\u2018' : L.t['open-quote'] ?? '\u201c')
     : (--depth % 2 ? L.t['close-inner-quote'] ?? '\u2019' : L.t['close-quote'] ?? '\u201d'))
   return str
-    .replace(new RegExp('([.!?])(' + F + ')\\\\. ', 'g'), '$1$2 ')
-    .replace(new RegExp('\\\\.(' + F + ')\\\\.', 'g'), '.$1')
     // A comma, semicolon or colon twice where an affix or a delimiter meets another (",," "::") is
     // one, as citeproc-js merges them; not where both are in one span, a variable's own ("std::map")
     .replace(new RegExp('([,;:])(' + F + ')\\\\1', 'g'), (m, c, t, i, s) =>

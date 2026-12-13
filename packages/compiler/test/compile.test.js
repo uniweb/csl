@@ -722,6 +722,40 @@ describe('punctuation where elements meet', () => {
     expect(entry.text).toBe('“Deep Learning.”')
     expect(entry.html).toBe('<div class="csl-entry"><span class="csl-title">“Deep Learning.”</span></div>')
   })
+
+  // Every period after a period, a question mark or an exclamation mark where elements meet is
+  // dropped, as citeproc-js merges them: the Lancet's page, its suffix "." in a group of suffix "."
+  // in a layout of suffix "."; a title that ends in "?" or "Inc.", its suffix "." A value's
+  // ellipsis keeps its periods, and a link its "?.". ⛔ "45–67..", "Why?.", "Inc..", and "Wait. what"
+  it('drops every period after the end of a sentence where elements meet, and keeps an ellipsis', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Periods</title><id>periods</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout suffix="."><group delimiter=" ">
+    <text variable="title" suffix="."/><group suffix="."><text variable="page" suffix="."/></group><text variable="URL"/>
+  </group></layout></bibliography>
+</style>`)
+    const book = (title, more) => ({ type: 'book', title, ...more })
+    expect(s.bibliography(book('Wait... what', { page: '45-67' })).text).toBe('Wait... what. 45–67.')
+    expect(s.bibliography(book('Why?')).text).toBe('Why?')
+    expect(s.bibliography(book('Wiley & Sons, Inc.')).text).toBe('Wiley & Sons, Inc.')
+    expect(s.bibliography(book('What?...', { URL: 'https://example.org/a?.json' })).text).toBe('What?... https://example.org/a?.json.')
+  })
+
+  // And after a quotation that ends a sentence, where the locale leaves the period outside the
+  // quotes, as citeproc-js prints en-GB's. ⛔ "‘Why?’." and "« A study. »."
+  it('drops a period after a quotation that ends a sentence', async () => {
+    const quoted = (lang) => compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="${lang}">
+  <info><title>Quoted</title><id>quoted</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout suffix="."><text variable="title" quotes="true"/></layout></bibliography>
+</style>`)
+    expect((await quoted('en-GB')).bibliography({ type: 'article', title: 'Why?' }).text).toBe('‘Why?’')
+    expect((await quoted('fr-FR')).bibliography({ type: 'article', title: 'A study.' }).text).toBe('«\u00a0A study.\u00a0»')
+    expect((await quoted('en-GB')).bibliography({ type: 'article', title: 'A study' }).text).toBe('‘A study’.')
+  })
 })
 
 describe('quotations', () => {
