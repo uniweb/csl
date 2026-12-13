@@ -869,6 +869,29 @@ describe('quotations', () => {
   })
 })
 
+describe('a cite\'s position', () => {
+  // A cite is the first of its item unless the caller says otherwise (ctx.position), as no cite is
+  // cited before it, and a position test is false in the bibliography (CSL). ⛔ No cite had a
+  // position: Chicago author-date's interview cited in the text only, which has no entry, printed
+  // "(Novelist, “On Writing”)" for "(Nia Novelist, “On Writing,” October 1, 2016, Audio recording)"
+  it('is first unless the caller gives one, and no position in the bibliography', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Position</title><id>position</id></info>
+  <macro name="title"><choose><if position="first"><text variable="title"/></if><else><text variable="title" form="short"/></else></choose></macro>
+  <citation><layout><text macro="title"/></layout></citation>
+  <bibliography><layout><text macro="title"/></layout></bibliography>
+</style>`)
+    const item = { type: 'book', title: 'A long title', 'title-short': 'Short' }
+    expect(s.citation([{ item }]).text).toBe('A long title')
+    expect(s.citation([{ item }], { position: 'subsequent' }).text).toBe('Short')
+    expect(s.bibliography(item).text).toBe('Short')
+    const chicago = await compileAndEval(readFileSync(join(fixturesDir, 'chicago-author-date.csl'), 'utf-8'))
+    const interview = { type: 'interview', title: 'On writing', author: [{ family: 'Novelist', given: 'Nia' }], issued: { 'date-parts': [[2016, 10, 1]] }, medium: 'Audio recording' }
+    expect(chicago.citation([{ item: interview }]).text).toBe('(Nia Novelist, “On Writing,” October 1, 2016, Audio recording)')
+  })
+})
+
 describe('cite grouping', () => {
   const style = (yearSuffix) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">

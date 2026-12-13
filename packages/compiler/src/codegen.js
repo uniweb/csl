@@ -187,6 +187,11 @@ function createCodegenContext(ast, locale) {
     // The <names> a cite can render first, which record its names (CITE_NAMES): those the citation
     // reaches, through its macros but not through a <substitute>, whose <names> renders what it does
     citeNames: groupsCites ? citationNames(ast) : null,
+    // Whether the style tests a cite's position: a cite is the first of its item unless the caller
+    // says otherwise (ctx.position), as no cite is cited before it (CSL). In the bibliography, a
+    // position test is false. ⛔ No cite had a position, and a position="first" was false: Chicago
+    // author-date's interview, cited in the text only, lost its date and medium
+    testsPosition: reaches(ast, (n) => n.tests?.some((t) => t.test === 'position')),
   }
 }
 
@@ -663,7 +668,7 @@ function generateCitation(citNode, ctx) {
   const ys = [ctx.yearSuffixAfterYear && "s: (cite.item || cite)['year-suffix']", ctx.suffixCollapse && 'only: cite._nn?.only'].filter(Boolean)
   const citeCtx = [ctx.hasSubst && '_sup: new Map()', ys.length && `_ys: { ${ys.join(', ')} }`, ctx.groupsCites && '_nn: cite._nn'].filter(Boolean)
   return `export function citation(cites, ctx = {}) {
-  const _outerCtx = { ...ctx, _secOpts: CIT_NAME_OPTS, _L: _locale(ctx) }${sortCode ? `
+  const _outerCtx = { ...ctx, _secOpts: CIT_NAME_OPTS, _L: _locale(ctx)${ctx.testsPosition ? ', position: ctx.position ?? "first"' : ''} }${sortCode ? `
   if (cites.length > 1${ctx.groupsCites ? ' && !ctx._ordered' : ''}) cites = [...cites].sort((a, b) => citationSort(a.item || a, b.item || b, ctx))` : ''}
   const rendered = cites.map(cite => {
     ${citeCtx.length

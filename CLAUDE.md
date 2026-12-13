@@ -184,7 +184,7 @@ XML attributes with value `""` (like `initialize-with=""` in Vancouver) must be 
 
 ### What the compiler does NOT handle (deferred)
 
-- ibid / subsequent position / near-note (footnote-centric)
+- ibid / subsequent position / near-note (footnote-centric). A cite is the first of its item (`position="first"`) unless the caller's `ctx.position` says otherwise, for the cluster; the registry does not track positions. In the bibliography a position test is false
 - CSL-M extensions (legal/multilingual — different spec)
 
 These are architecturally possible as registry plugins but not needed for web rendering.
