@@ -400,6 +400,41 @@ describe('a name\'s parts', () => {
     expect(formatNames([gogh, humboldt, king], { form: 'short', and: 'text', andTerm: 'and' })).toBe('van Gogh, Humboldt, and King')
   })
 
+  // The particles in a family and a given name, as Zotero writes them and citeproc-js parses them:
+  // the words in lowercase at the start of the family name, at the end of the given name. Shown and
+  // sorted as the style demotes them, CSL's default display-and-sort. ⛔ "van Gogh, Vincent", sorted
+  // under V
+  it('reads the particles in the family name and the given name', () => {
+    const gogh = { family: 'van Gogh', given: 'Vincent' }
+    expect(formatNames([gogh], { nameAsSortOrder: 'all' })).toBe('Gogh, Vincent van')
+    expect(formatNames([gogh])).toBe('Vincent van Gogh')
+    expect(formatNames([gogh], { form: 'short' })).toBe('van Gogh')
+    expect(formatNames([gogh], { sortKey: true })).toBe('Gogh|van|Vincent|')
+    expect(formatNames([gogh], { nameAsSortOrder: 'all', demoteNonDroppingParticle: 'never' })).toBe('van Gogh, Vincent')
+    expect(formatNames([gogh], { sortKey: true, demoteNonDroppingParticle: 'never' })).toBe('van Gogh||Vincent|')
+    expect(formatNames([{ family: 'van der Vlist', given: 'Eric' }], { nameAsSortOrder: 'all' })).toBe('Vlist, Eric van der')
+    expect(formatNames([{ family: 'Humboldt', given: 'Alexander von' }], { nameAsSortOrder: 'all', initializeWith: '. ' })).toBe('Humboldt, A. von')
+    expect(formatNames([{ family: 'Humboldt', given: 'Alexander von' }], { sortKey: true })).toBe('Humboldt|von|Alexander|')
+    // After an apostrophe or a hyphen, no space, but one written after it is kept
+    expect(formatNames([{ family: "d'Alembert", given: 'Jean' }], { nameAsSortOrder: 'all' })).toBe("Alembert, Jean d'")
+    expect(formatNames([{ family: "d'Alembert", given: 'Jean' }])).toBe("Jean d'Alembert")
+    expect(formatNames([{ family: "d' Alembert", given: 'Jean' }])).toBe("Jean d' Alembert")
+    expect(formatNames([{ family: "d' Alembert", given: 'Jean' }], { nameAsSortOrder: 'all' })).toBe("Alembert, Jean d'")
+    expect(formatNames([{ family: 'al-Farabi', given: 'Abu Nasr' }], { sortKey: true })).toBe('Farabi|al-|Abu Nasr|')
+  })
+
+  // Not in a name with no given name, or a particle of its own, or "parse-names": false, nor a
+  // word in capitals: "Van Dyke" is a family name
+  it('reads no particles where the name says how it is written', () => {
+    expect(formatNames([{ family: 'van Gogh' }], { nameAsSortOrder: 'all' })).toBe('van Gogh')
+    expect(formatNames([{ family: 'van Gogh', given: 'Vincent', 'parse-names': false }], { nameAsSortOrder: 'all' })).toBe('van Gogh, Vincent')
+    expect(formatNames([{ family: '"van Gogh"', given: 'Vincent' }], { nameAsSortOrder: 'all' })).toBe('van Gogh, Vincent')
+    expect(formatNames([{ family: 'van Gogh', given: 'Vincent', 'non-dropping-particle': 'de' }], { nameAsSortOrder: 'all' })).toBe('van Gogh, Vincent de')
+    expect(formatNames([{ family: 'Van Dyke', given: 'Dick' }], { nameAsSortOrder: 'all' })).toBe('Van Dyke, Dick')
+    expect(formatNames([{ family: "O'Brien", given: 'Pat' }], { nameAsSortOrder: 'all' })).toBe("O'Brien, Pat")
+    expect(formatNames([{ family: 'Humboldt', given: 'Alexander von', 'dropping-particle': 'de' }], { nameAsSortOrder: 'all' })).toBe('Humboldt, Alexander von de')
+  })
+
   // A name's markup, as citeproc-js reads it: the CSL test suite's institution, and its bold family
   // and given names. A given name that is initialized has its initials without it.
   // ⛔ Its tags printed: "Center <sup>for</sup> History", "&lt;sup&gt;" in HTML, and "<b>John</b>" stayed whole

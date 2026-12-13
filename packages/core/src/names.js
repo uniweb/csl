@@ -210,14 +210,54 @@ export function formatNames(names, config = {}) {
  * "Dick Van Dyke" for "\"Van Dyke\"". ⛔ The quotes printed. Else a given name's suffix after a
  * comma, where the name has none (Zotero has no field for one): "John, Jr." is John, suffix "Jr.",
  * and with ",!" a comma comes before it, "John Doe, Jr.". ⛔ "John, Jr. Doe", and with initials
- * "Doe, J. J." for "Doe, J., Jr."
+ * "Doe, J. J." for "Doe, J., Jr." And its particles, where it has a given name and no
+ * non-dropping particle of its own (readParticles). "parse-names": false reads none of them.
  */
 function readName(name) {
   name = readNameMarkup(name)
   if (/^".+"$/.test(name.family)) return { ...name, family: name.family.slice(1, -1) }
   const parse = name['parse-names'] ?? true
-  const m = !name.suffix && parse && parse !== 'false' && /^(.*?)\s*,(!*)\s*(.*)$/.exec(name.given)
-  return m ? { ...name, given: m[1], suffix: m[3], 'comma-suffix': name['comma-suffix'] || m[2] === '!' } : name
+  if (!parse || parse === 'false') return name
+  const m = !name.suffix && /^(.*?)\s*,(!*)\s*(.*)$/.exec(name.given)
+  if (m) name = { ...name, given: m[1], suffix: m[3], 'comma-suffix': name['comma-suffix'] || m[2] === '!' }
+  return name.family && name.given && !name['non-dropping-particle'] && !name['static-particles'] ? readParticles(name) : name
+}
+
+// A word at the start of a family name, with what ends it: a space, a hyphen or an apostrophe
+// ("van ", "al-", "d'"); and a word at the end of a given name, with the space before it ("Alexander
+// von"). A particle is one whose first letter is in lowercase. citeproc-js's PARTICLE_FAMILY_REGEXP
+// and PARTICLE_GIVEN_REGEXP.
+const FAMILY_PARTICLE = /^([^ ]+(?:-|\u02bb|\u2019| |') *)(.+)$/s
+const GIVEN_PARTICLE = /^(.+?)( *(?: \u02bb| \u2019| | ')[^ ]+)$/s
+const lowercase = (word) => {
+  const c = word.replace(/^[-'\u02bb\u2019\s]*/, '').charAt(0)
+  return c.toUpperCase() !== c
+}
+
+/**
+ * A name's particles, as citeproc-js parses them where the data has them in its family and given
+ * names, as Zotero writes them: the words in lowercase at the start of the family name are its
+ * non-dropping particle ("van der Vlist", "d'Alembert", "al-Farabi"), and those at the end of the
+ * given name its dropping particle ("Alexander von"). So "van Gogh" sorts under G where the style
+ * demotes the particle, and prints "Gogh, Vincent van" where it displays it demoted (CSL's
+ * default). ⛔ "van Gogh, Vincent", sorted under V. A name that has a dropping particle keeps its
+ * given name as written.
+ */
+function readParticles(name) {
+  let family = name.family
+  let ndp = ''
+  for (let m; (m = FAMILY_PARTICLE.exec(family)) && lowercase(m[1]); family = m[2]) ndp += m[1]
+  let given = name.given
+  const dp = []
+  if (!name['dropping-particle']) {
+    for (let m; (m = GIVEN_PARTICLE.exec(given)) && lowercase(m[2]); given = m[1]) dp.unshift(m[2].replace(/^ +/, ''))
+  }
+  if (!ndp && !dp.length) return name
+  const read = { ...name, family, given }
+  // A space after an apostrophe is kept: "d' Alembert"
+  if (ndp) read['non-dropping-particle'] = ndp.trim() + (/['\u2019] +$/.test(ndp) ? ' ' : '')
+  if (dp.length) read['dropping-particle'] = dp.join(' ')
+  return read
 }
 
 /** The formatting tokens of a value's markup (core's readMarkup) */
@@ -368,7 +408,7 @@ function formatSingleName(name, opts) {
   // given's affixes, and keeps the family's formatting
   const demote = demoteNonDroppingParticle === 'display-and-sort'
   const first = affix(demote ? family : familyName, familyPart)
-  const second = affix([givenName, dp, demote ? ndp : ''].filter(Boolean).join(' '), givenPart)
+  const second = affix([givenName, dp, demote ? asFamily(ndpRaw.trim()) : ''].filter(Boolean).join(' '), givenPart)
   return [first, second, suffix].filter(Boolean).join(sortSeparator)
 }
 
@@ -391,7 +431,7 @@ function nameSortKey(name, { form, initials, demote }) {
   if (!family) return [name.given || '', '', '', ''].join('|')
   const given = form === 'short' ? '' : name.given || ''
   if (!GIVEN_FIRST.test(family)) return [family, '', given, ''].join('|')
-  const bare = (particle) => particle.replace(/['\u2019\u02BC]/g, '')
+  const bare = (particle) => particle.replace(/['\u2019\u02BC]/g, '').trim()
   const ndp = bare(name['non-dropping-particle'] || '')
   const dp = form === 'short' ? '' : bare(name['dropping-particle'] || '')
   const suffix = form === 'short' ? '' : name.suffix || ''
@@ -406,7 +446,7 @@ function nameSortKey(name, { form, initials, demote }) {
  * Italian de' ("de' Medici"); a space after anything else ("van Gogh").
  */
 function glue(particle) {
-  return /['\u2019\u02BC-]$/.test(particle) && !/^de['\u2019\u02BC]$/.test(particle) ? '' : ' '
+  return /\s$/.test(particle) || (/['\u2019\u02BC-]$/.test(particle) && !/^de['\u2019\u02BC]$/.test(particle)) ? '' : ' '
 }
 
 /**

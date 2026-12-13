@@ -58,6 +58,11 @@ export interface CslName {
   'dropping-particle'?: string
   /** A comma before the suffix when the name is not inverted: "Martin Luther King, Jr." */
   'comma-suffix'?: boolean
+  /** false: the family and the given name are as written, no suffix or particle read out of them
+   *  ("van Gogh" is the family name) */
+  'parse-names'?: boolean | string
+  /** The particles are in their own fields: none is read out of the family or the given name */
+  'static-particles'?: boolean
   /** Corporate/institutional author (used as-is, not parsed into family/given) */
   literal?: string
 }

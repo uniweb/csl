@@ -32,7 +32,7 @@ formatNames(item.author, { and: 'symbol', initializeWith: '. ', nameAsSortOrder:
 
 #### `formatNames(names, config?)`
 
-Format CSL name objects according to style-specific rules. Handles et-al truncation, particles (von, de la), sort order, initialization, and all five CSL `disambiguate-add-givenname` rules.
+Format CSL name objects according to style-specific rules. Handles et-al truncation, particles (von, de la) in their own fields or, as Zotero writes them, in the family and given names (`"van Gogh"`, parsed as citeproc-js parses them), sort order, initialization, and all five CSL `disambiguate-add-givenname` rules.
 
 ```javascript
 import { formatNames } from '@citestyle/core'
