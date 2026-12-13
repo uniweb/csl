@@ -57,7 +57,7 @@ export function generate(ast, locale, options = {}) {
   if (el.initialize === false || (ctx._secOpts || {}).initialize === false || NAME_OPTS.initialize === false) c.initialize = false${ctx.sorting ? SORT_NAMES : ''}
   if (c.and === 'text') c.andTerm = ctx._L.t['and'] || 'and'
   else if (c.and === 'symbol') c.andTerm = '&'
-  if (!c.etAlTerm) c.etAlTerm = ctx._L.t[el._etAlTerm || 'et-al'] || 'et al.'
+  if (!c.etAlTerm) c.etAlTerm = ctx._L.t[el._etAlTerm || 'et-al'] ?? 'et al.'
   if (ctx._disambig) c._disambig = ctx._disambig
   if (ctx._sas) c._sas = ctx._sas
   return c
@@ -1068,7 +1068,7 @@ function generateNamesElement(node, ctx, indent) {
 
   // Build the element-level name options (resolved at runtime via _nameConfig)
   const nameNode = node.nameNode || {}
-  const elementOpts = buildElementNameOpts(nameNode, ctx)
+  const elementOpts = buildElementNameOpts(nameNode, node.etAlNode)
   ctx.reach.keys.add('and').add(elementOpts._etAlTerm || 'et-al')
 
   lines.push(`${indent}let ${v} = ''`)
@@ -1169,7 +1169,7 @@ function generateNamesElement(node, ctx, indent) {
  * Only includes properties explicitly set on the element.
  * Runtime resolution via _nameConfig merges global → section → element.
  */
-function buildElementNameOpts(nameNode, ctx) {
+function buildElementNameOpts(nameNode, etAlNode) {
   const opts = {}
 
   if (nameNode.and != null) opts.and = nameNode.and
@@ -1185,12 +1185,12 @@ function buildElementNameOpts(nameNode, ctx) {
   if (nameNode.form && nameNode.form !== 'long') opts.form = nameNode.form
   if (nameNode.delimiterPrecedesEtAl != null) opts.delimiterPrecedesEtAl = nameNode.delimiterPrecedesEtAl
 
-  // The <name> element's own formatting and affixes, for each name
-  const format = {}
-  for (const key of ['fontStyle', 'fontWeight', 'fontVariant', 'textDecoration', 'prefix', 'suffix']) {
-    if (nameNode[key]) format[key] = nameNode[key]
-  }
-  if (Object.keys(format).length) opts.format = format
+  // The <name> element's own formatting and affixes, for each name, and the <et-al> element's
+  // formatting, for its term (citeproc-js ignores its affixes)
+  const format = pickFormat(nameNode, ['prefix', 'suffix'])
+  if (format) opts.format = format
+  const etAlFormat = pickFormat(etAlNode)
+  if (etAlFormat) opts.etAlFormat = etAlFormat
 
   // Name-part formatting (text-case, font formatting and affixes on family/given)
   if (nameNode.nameParts && nameNode.nameParts.length > 0) {
@@ -1203,11 +1203,22 @@ function buildElementNameOpts(nameNode, ctx) {
     })
   }
 
-  // Store et-al term name for runtime resolution
-  const etAlNode = nameNode.etAlNode
+  // The <et-al> element's term ("and others"), read at format time. ⛔ It was read from the <name>,
+  // which has none, so the term was always "et-al"
   if (etAlNode?.term && etAlNode.term !== 'et-al') opts._etAlTerm = etAlNode.term
 
   return opts
+}
+
+/**
+ * An element's font formatting, and the other keys asked for, that it sets: null when none
+ */
+function pickFormat(node, more = []) {
+  const picked = {}
+  for (const key of ['fontStyle', 'fontWeight', 'fontVariant', 'textDecoration', ...more]) {
+    if (node?.[key]) picked[key] = node[key]
+  }
+  return Object.keys(picked).length ? picked : null
 }
 
 // ── Date ─────────────────────────────────────────────────────────────────────

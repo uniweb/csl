@@ -362,6 +362,31 @@ describe('name-parts', () => {
   })
 })
 
+describe('et-al', () => {
+  const style = (etAl, locale = '') => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Et-al Test</title><id>et-al</id></info>${locale}
+  <citation et-al-min="3" et-al-use-first="1"><layout><names variable="author"><name/>${etAl}</names></layout></citation>
+</style>`
+  const authors = [{ family: 'Doe', given: 'John' }, { family: 'Roe', given: 'Jane' }, { family: 'Poe', given: 'Ed' }]
+  const cite = (s) => s.citation([{ item: { id: 'a', type: 'book', author: authors } }])
+
+  // The <et-al> element's term and its formatting, as in citeproc-js (IEEE, Nature and Harvard
+  // italicize "et al."). ⛔ Both were dropped: "John Doe et al." in roman
+  it('takes the et-al element\'s term and formatting', async () => {
+    const italic = cite(await compileAndEval(style('<et-al font-style="italic"/>')))
+    expect(italic.html).toBe('<span class="csl-citation"><span class="csl-author">John Doe <i>et al.</i></span></span>')
+    expect(cite(await compileAndEval(style('<et-al term="and others"/>'))).text).toBe('John Doe and others')
+  })
+
+  // An empty et-al term in the style's own locale leaves the names alone (CSL test suite
+  // locale_ForceEmptyEtAlTerm). ⛔ "John Doe et al."
+  it('prints no et-al term when the style\'s locale sets it empty', async () => {
+    const empty = '<locale><terms><term name="et-al"></term></terms></locale>'
+    expect(cite(await compileAndEval(style('', empty))).text).toBe('John Doe')
+  })
+})
+
 describe('demote-non-dropping-particle', () => {
   const style = (attribute) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${attribute}>

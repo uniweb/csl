@@ -519,6 +519,8 @@ export interface NameFormatConfig {
   nameParts?: Array<{ name: string; textCase?: string; fontStyle?: string; fontWeight?: string; fontVariant?: string; textDecoration?: string; prefix?: string; suffix?: string }>
   /** The <name> element's formatting and affixes, on each name (and on a substitute in a name's place) */
   format?: { fontStyle?: string; fontWeight?: string; fontVariant?: string; textDecoration?: string; prefix?: string; suffix?: string }
+  /** The <et-al> element's formatting, on the et-al term ("<i>et al.</i>"); an empty `etAlTerm` prints none */
+  etAlFormat?: { fontStyle?: string; fontWeight?: string; fontVariant?: string; textDecoration?: string }
   _disambig?: DisambiguationContext
   /** The first names a bibliography entry renders take its subsequent-author-substitute */
   _sas?: SubsequentAuthorContext

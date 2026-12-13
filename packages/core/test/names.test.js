@@ -252,6 +252,13 @@ describe('the name element\'s affixes and formatting', () => {
     expect(formatNames(names, { etAlMin: 2, etAlUseFirst: 1, format })).toBe('[\uE000John Doe\uE001] et al.')
   })
 
+  // ⛔ "John Doe et al." in roman, and "John Doe et al." for an empty term
+  it('leave the et-al term to the et-al element\'s formatting', () => {
+    const etAl = { etAlMin: 2, etAlUseFirst: 1 }
+    expect(formatNames(names, { ...etAl, etAlFormat: { fontStyle: 'italic' } })).toBe('John Doe \uE000et al.\uE001')
+    expect(formatNames(names, { ...etAl, etAlTerm: '' })).toBe('John Doe')
+  })
+
   it('go on a substitute for each name, not one for the whole list', () => {
     const prev = { names: ['John Doe', 'Jane Roe'], etAl: false }
     const each = { sub: '———', rule: 'complete-each', prev }

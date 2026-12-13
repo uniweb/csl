@@ -144,6 +144,8 @@ export function formatNames(names, config = {}) {
   // Handle et-al case (no "and" connector, just "et al." after names)
   if (truncated) {
     const joined = formatted.join(delimiter)
+    // An empty et-al term, a style's own locale's, leaves the names alone. ⛔ "John Doe et al."
+    if (!etAlTerm) return joined
     // delimiter-precedes-et-al controls separator before "et al."
     const dpea = delimiterPrecedesEtAl || 'contextual'
     let useDelim
@@ -151,7 +153,8 @@ export function formatNames(names, config = {}) {
     else if (dpea === 'never') useDelim = false
     else if (dpea === 'after-inverted-name') useDelim = !!nameAsSortOrder
     else useDelim = formatted.length > 1 // contextual
-    return joined + (useDelim ? delimiter : ' ') + etAlTerm
+    // The term takes the <et-al> element's formatting: IEEE's "<i>et al.</i>"
+    return joined + (useDelim ? delimiter : ' ') + applyNamePartFormatting(etAlTerm, config.etAlFormat)
   }
 
   // Normal multi-name join
