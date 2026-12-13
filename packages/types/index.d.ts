@@ -517,6 +517,8 @@ export interface NameFormatConfig {
   form?: 'long' | 'short' | 'count'
   /** A name-part's formatting and affixes: "family" covers the non-dropping particle, "given" the dropping one */
   nameParts?: Array<{ name: string; textCase?: string; fontStyle?: string; fontWeight?: string; fontVariant?: string; textDecoration?: string; prefix?: string; suffix?: string }>
+  /** The <name> element's formatting and affixes, on each name (and on a substitute in a name's place) */
+  format?: { fontStyle?: string; fontWeight?: string; fontVariant?: string; textDecoration?: string; prefix?: string; suffix?: string }
   _disambig?: DisambiguationContext
   /** The first names a bibliography entry renders take its subsequent-author-substitute */
   _sas?: SubsequentAuthorContext

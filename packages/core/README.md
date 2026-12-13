@@ -51,7 +51,7 @@ formatNames(
 // With demoteNonDroppingParticle: 'never' (or 'sort-only'): "de la Cruz, Maria; King, Martin Luther, Jr."
 ```
 
-**Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `initializeWithHyphen`, `nameAsSortOrder`, `sortSeparator`, `demoteNonDroppingParticle`, `nameParts`, `form`, `sortKey` (the names as a sort key, each one's parts apart: see [Sorting](#sorting)).
+**Config options**: `and`, `delimiter`, `delimiterPrecedesLast`, `etAlMin`, `etAlUseFirst`, `etAlUseLast`, `initialize`, `initializeWith`, `initializeWithHyphen`, `nameAsSortOrder`, `sortSeparator`, `demoteNonDroppingParticle`, `nameParts`, `format` (the `<name>` element's own formatting and affixes, which go on each name, as in citeproc-js: "[*Doe*] and [*Roe*]"), `form`, `sortKey` (the names as a sort key, each one's parts apart: see [Sorting](#sorting)).
 
 #### `subsequentAuthor(sas, rendered, etAl?)`
 

@@ -241,6 +241,25 @@ describe('formatNames', () => {
 // the name is inverted, the dropping particle with the given name, and neither in the short form.
 // ⛔ Both were part of the family name, where they stayed: "King Jr., M. L.", "von Humboldt,
 // Alexander", "(King Jr., 2001)"; the family name-part's formatting took them with it.
+// The <name> element's formatting inside its affixes, on each name and on a substitute in a name's
+// place, as in citeproc-js. ⛔ "John Doe and Jane Roe"
+describe('the name element\'s affixes and formatting', () => {
+  const names = [{ family: 'Doe', given: 'John' }, { family: 'Roe', given: 'Jane' }]
+  const format = { prefix: '[', suffix: ']', fontStyle: 'italic' }
+
+  it('go on each name', () => {
+    expect(formatNames(names, { and: 'text', andTerm: 'and', format })).toBe('[\uE000John Doe\uE001] and [\uE000Jane Roe\uE001]')
+    expect(formatNames(names, { etAlMin: 2, etAlUseFirst: 1, format })).toBe('[\uE000John Doe\uE001] et al.')
+  })
+
+  it('go on a substitute for each name, not one for the whole list', () => {
+    const prev = { names: ['John Doe', 'Jane Roe'], etAl: false }
+    const each = { sub: '———', rule: 'complete-each', prev }
+    expect(formatNames(names, { format, _sas: each })).toBe('[\uE000———\uE001], [\uE000———\uE001]')
+    expect(formatNames(names, { format, _sas: { sub: '———', prev } })).toBe('———')
+  })
+})
+
 describe('a name\'s parts', () => {
   const king = { family: 'King', given: 'Martin Luther', suffix: 'Jr.' }
   const humboldt = { family: 'Humboldt', given: 'Alexander', 'dropping-particle': 'von', suffix: 'Jr.' }

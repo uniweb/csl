@@ -1185,6 +1185,13 @@ function buildElementNameOpts(nameNode, ctx) {
   if (nameNode.form && nameNode.form !== 'long') opts.form = nameNode.form
   if (nameNode.delimiterPrecedesEtAl != null) opts.delimiterPrecedesEtAl = nameNode.delimiterPrecedesEtAl
 
+  // The <name> element's own formatting and affixes, for each name
+  const format = {}
+  for (const key of ['fontStyle', 'fontWeight', 'fontVariant', 'textDecoration', 'prefix', 'suffix']) {
+    if (nameNode[key]) format[key] = nameNode[key]
+  }
+  if (Object.keys(format).length) opts.format = format
+
   // Name-part formatting (text-case, font formatting and affixes on family/given)
   if (nameNode.nameParts && nameNode.nameParts.length > 0) {
     opts.nameParts = nameNode.nameParts.map(np => {

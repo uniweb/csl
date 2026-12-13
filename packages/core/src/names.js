@@ -123,7 +123,10 @@ export function formatNames(names, config = {}) {
   // The first names a bibliography entry renders: its subsequent-author-substitute (subsequentAuthor)
   const shown = subsequentAuthor(config._sas, formatted, truncated)
   if (typeof shown === 'string') return shown
-  formatted = shown
+  // Each name, or the substitute in its place, takes the <name> element's formatting inside its
+  // affixes, as in citeproc-js: "[<i>Doe</i>] and [<i>Roe</i>]". ⛔ They were dropped
+  const format = config.format
+  formatted = format ? shown.map((name) => affix(applyNamePartFormatting(name, format), format)) : shown
 
   // Join names with delimiters
   if (formatted.length === 0) return ''

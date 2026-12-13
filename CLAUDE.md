@@ -164,7 +164,7 @@ Parser → codegen → compiled APA output. Core helpers for names, dates, text-
 
 The CSL 1.0.2 specification defines ~50 XML elements. Key complexity areas:
 
-- **Names**: et-al truncation, particles (von, de la), sort-order, delimiter-precedes-last, initialize-with, substitute chains
+- **Names**: et-al truncation, particles (von, de la), sort-order, delimiter-precedes-last, initialize-with, substitute chains. The `<name>` element's affixes and formatting go on each name, as in citeproc-js ("Tradução: João Silva; Tradução: Maria Souza")
 - **Dates**: localized vs non-localized forms, date-part formatting, ranges (split at the largest part that differs), seasons (the `season` field, or a month from 13 to 24), eras ("44 BC", "79 AD"). A date with no date-parts is read from its `raw` string, as citeproc-js reads one (core's `readDate`, which `formatDate`, `dateSortKey`, `is-uncertain-date` and the registry all use); one with no year is a literal
 - **Groups**: suppress a group that calls a variable when every variable it calls is empty (no dangling delimiters), through its macros, its `<choose>` branches and its groups. Decided as the style runs, as citeproc-js does: each group, and each macro, has a frame (`ctx._gf`) where a variable records whether it rendered and a term, a value or a label that it did. A group renders when a variable did, or when it has only terms; one that renders counts as a variable that did for the group around it.
 - **Conditionals**: type, variable, is-numeric, match modes (any/all/none)

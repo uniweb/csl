@@ -337,6 +337,29 @@ describe('name-parts', () => {
     expect(bib.text).toBe('(HUMBOLDT), Alexander von')
     expect(bib.html).toBe('<div class="csl-entry"><span class="csl-author">(HUMBOLDT), <span class="csl-ul">Alexander</span> <span class="csl-ul">von</span></span></div>')
   })
+
+  // The <name> element's own affixes and formatting go on each name, as in citeproc-js (ABNT's
+  // translators, DIN 1505-2's small caps). ⛔ They were dropped: "João Silva; Maria Souza"
+  it('puts the name element\'s affixes and formatting on each name', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Name Test</title><id>name</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography>
+    <layout delimiter=". ">
+      <names variable="author"><name name-as-sort-order="all" initialize-with=". " delimiter=" ; " font-variant="small-caps"/></names>
+      <names variable="translator"><name delimiter="; " prefix="Tradução: "/></names>
+    </layout>
+  </bibliography>
+</style>`)
+    const bib = s.bibliography({
+      type: 'book',
+      author: [{ family: 'Doe', given: 'John' }, { family: 'Roe', given: 'Jane' }],
+      translator: [{ family: 'Silva', given: 'João' }, { family: 'Souza', given: 'Maria' }],
+    })
+    expect(bib.text).toBe('Doe, J. ; Roe, J. Tradução: João Silva; Tradução: Maria Souza')
+    expect(bib.html).toContain('<span class="csl-author"><span class="csl-sc">Doe, J.</span> ; <span class="csl-sc">Roe, J.</span></span>')
+  })
 })
 
 describe('demote-non-dropping-particle', () => {
