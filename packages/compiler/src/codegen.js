@@ -443,6 +443,10 @@ const PUNCTUATION = `function _normalizePunctuation(str, L) {
       const close = /^[\\uE001\\uE003\\uE005\\uE007\\uE009\\uE00B\\uE00D\\uE022]*/.exec(tokens)[0]
       return close + ' ' + tokens.slice(close.length)
     })
+    // No space at either end, through the tokens there: a suffix ". " last in an entry is "1992."
+    // (⛔ "1992. ", its space before the span's close, which trim() does not reach)
+    .replace(new RegExp('^(' + F + ') +'), '$1')
+    .replace(new RegExp(' +(' + F + ')$'), '$1')
     .trim()
 }`
 

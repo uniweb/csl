@@ -327,6 +327,21 @@ describe('the layout\'s affixes', () => {
     expect(s.bibliography({ type: 'book', title: 'T' }).text).toBe('> T.')
     expect(s.bibliography({ type: 'book' }).text).toBe('')
   })
+
+  // An entry and a cite have no space at either end, one inside a span too (the suite's
+  // bugreports_LegislationCrash). ⛔ "T. ", the suffix's space before the span's close
+  it('leaves no space at either end of an entry or a cite', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Ends</title><id>ends</id></info>
+  <citation><layout><text variable="title" prefix=" " suffix=" "/></layout></citation>
+  <bibliography><layout><text variable="title" font-style="italic" suffix=". "/></layout></bibliography>
+</style>`)
+    const entry = s.bibliography({ type: 'book', title: 'T' })
+    expect(entry.text).toBe('T.')
+    expect(entry.html).toBe('<div class="csl-entry"><span class="csl-title"><i>T</i>.</span></div>')
+    expect(s.citation([{ item: { type: 'book', title: 'T' } }]).text).toBe('T')
+  })
 })
 
 describe('name-parts', () => {
