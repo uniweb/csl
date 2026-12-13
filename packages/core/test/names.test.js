@@ -206,6 +206,24 @@ describe('formatNames', () => {
   // The delimiter follows an inverted name only (CSL): with name-as-sort-order="first", "Doe, J., S.
   // Smith and T. Williams". An institution's name is not inverted. ⛔ After any name, with three
   // or more names or before "et al.", and after an institution's
+  // As citeproc-js joins them, a term in Chinese or Japanese has no spaces around it, and the
+  // delimiter before "and" only where delimiter-precedes-last is "always". ⛔ "张三 和 李四",
+  // "Ziggy Zither 等"
+  it('puts no spaces around a term in Chinese or Japanese', () => {
+    const zh = [{ family: '张', given: '三' }, { family: '李', given: '四' }, { family: '王', given: '五' }]
+    const and = { and: 'text', andTerm: '和', delimiter: '、' }
+    expect(formatNames(zh.slice(0, 2), and)).toBe('张三和李四')
+    expect(formatNames(zh, and)).toBe('张三、李四和王五')
+    expect(formatNames(zh, { ...and, delimiterPrecedesLast: 'always' })).toBe('张三、李四、和王五')
+    expect(formatNames(zh.slice(0, 2), { and: 'text', andTerm: 'と' })).toBe('张三と李四')
+    const etAl = { etAlMin: 3, etAlTerm: '等', delimiter: '、' }
+    const four = [{ family: 'Zither', given: 'Ziggy' }, ...zh]
+    expect(formatNames(four, { ...etAl, etAlUseFirst: 1 })).toBe('Ziggy Zither等')
+    expect(formatNames(four, { ...etAl, etAlUseFirst: 2 })).toBe('Ziggy Zither、张三、等')
+    // Korean puts spaces between words
+    expect(formatNames(four, { etAlMin: 3, etAlUseFirst: 1, etAlTerm: '외' })).toBe('Ziggy Zither 외')
+  })
+
   // As citeproc-js reads it, a family name in double quotes is as written, without them.
   // ⛔ 'Dick "Van Dyke"'
   it('takes a family name in double quotes as written, without them', () => {

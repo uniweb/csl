@@ -162,7 +162,7 @@ export function formatNames(names, config = {}) {
     else if (dpea === 'after-inverted-name') useDelim = inverted[formatted.length - 1]
     else useDelim = formatted.length > 1 // contextual
     // The term takes the <et-al> element's formatting: IEEE's "<i>et al.</i>"
-    return joined + (useDelim ? delimiter : ' ') + applyNamePartFormatting(etAlTerm, config.etAlFormat)
+    return joined + (useDelim ? delimiter : UNSPACED.test(etAlTerm) ? '' : ' ') + applyNamePartFormatting(etAlTerm, config.etAlFormat)
   }
 
   // Normal multi-name join
@@ -179,13 +179,22 @@ export function formatNames(names, config = {}) {
   const init = formatted.slice(0, -1)
   const last = formatted[formatted.length - 1]
 
-  const useDelimBeforeLast = delimiterPrecedesLast === 'always' ||
-    (delimiterPrecedesLast === 'after-inverted-name' && inverted[formatted.length - 2]) ||
-    (delimiterPrecedesLast === 'contextual' && formatted.length > 2)
+  // A term in Chinese or Japanese has no spaces around it, and the delimiter before it only where
+  // delimiter-precedes-last is "always", as citeproc-js joins them: "张三和李四", "张三、李四和王五".
+  // ⛔ "张三 和 李四", "张三、李四、 和 王五"
+  const unspaced = UNSPACED.test(andStr)
+  const useDelimBeforeLast = delimiterPrecedesLast === 'always' || (!unspaced &&
+    ((delimiterPrecedesLast === 'after-inverted-name' && inverted[formatted.length - 2]) ||
+    (delimiterPrecedesLast === 'contextual' && formatted.length > 2)))
 
-  const sep = useDelimBeforeLast ? delimiter + andStr + ' ' : ' ' + andStr + ' '
+  const space = unspaced ? '' : ' '
+  const sep = (useDelimBeforeLast ? delimiter : space) + andStr + space
   return init.join(delimiter) + sep + last
 }
+
+// A term in a script that puts no spaces between words, Chinese or Japanese, has none around it
+// in a list of names: "张三和李四", "Ziggy Zither等", "田中ほか". ⛔ "张三 和 李四", "Ziggy Zither 等"
+const UNSPACED = /^[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/
 
 /**
  * Subsequent-author-substitute (CSL), in the first names a bibliography entry renders. The registry
