@@ -28,12 +28,6 @@ export function formatDate(date, config = {}, yearSuffix) {
   date = readDate(date)
   if (!date) return ''
 
-  // Handle literal dates
-  if (date.literal) return date.literal
-
-  const parts = date['date-parts']
-  if (!parts || !parts.length || !parts[0].length) return ''
-
   const {
     dateParts = [{ name: 'year' }],
     monthTerms = DEFAULT_MONTHS,
@@ -41,6 +35,20 @@ export function formatDate(date, config = {}, yearSuffix) {
     delimiter = '',
     locale,
   } = config
+
+  // A literal date renders in the year's place, and not in a date that renders no year, as
+  // citeproc-js has it: a style that renders the year and the month and day apart prints it once.
+  // It takes the year's affixes when the year is all the style's date renders: Springer's "(Spring
+  // 2010)". Not those of a year beside other parts, which join it to them (citeproc-js: "Spring 2010
+  // (" for a year suffix " (" before the month), nor a localized date's, which are the locale's for a
+  // year (citeproc-js: ja-JP's "Spring 2010年"). ⛔ As written, in every date: "Spring 2010"
+  if (date.literal) {
+    const year = dateParts.find((p) => p.name === 'year')
+    return !year ? '' : dateParts.length > 1 || config.localized ? date.literal : (year.prefix || '') + date.literal + (year.suffix || '')
+  }
+
+  const parts = date['date-parts']
+  if (!parts || !parts.length || !parts[0].length) return ''
 
   if (yearSuffix?.only && parts[0][0] != null && dateParts.some((p) => p.name === 'year')) {
     const s = yearSuffix.s || ''

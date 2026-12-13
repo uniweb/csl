@@ -280,7 +280,7 @@ export function dateConfig(L, spec) {
     const allowed = spec.dp.split('-')
     parts = parts.filter((p) => allowed.includes(p.name))
   }
-  return { dateParts: parts, delimiter, monthTerms: L.months, seasonTerms: L.seasons, locale: L }
+  return { dateParts: parts, delimiter, monthTerms: L.months, seasonTerms: L.seasons, locale: L, localized: !!format }
 }
 
 /**

@@ -103,6 +103,12 @@ formatDate({ 'date-parts': [[1999, 5, 3], [2000, 6, 9]] }, us)  // → "May 3, 1
 formatDate({ 'date-parts': [[1987], [0]] }, { dateParts: [{ name: 'year' }] })  // → "1987–"
 ```
 
+A literal date (`{ literal }`, or a raw one with no year) renders in the year's place, as citeproc-js has it, and nothing in a date with no year part. It takes the year's prefix and suffix when the year is all the date renders, but not when other parts render beside it, nor in a localized date (`localized`, which `dateConfig` sets).
+
+```javascript
+formatDate({ literal: 'Spring 2010' }, { dateParts: [{ name: 'year', prefix: '(', suffix: ')' }] })  // → "(Spring 2010)"
+```
+
 #### `readDate(date)`
 
 A CSL-JSON date as a style reads it: as it is, or, when it has no date-parts, as its `raw` string gives them, as citeproc-js reads one. `formatDate`, `dateSortKey`, a compiled style's `is-uncertain-date` and the registry all read a date through it. It reads numeric dates (a month before a day unless the first number is over 12), English month and season names, ranges (with a hyphen, a slash or a dash), eras and circa markers. A raw date with no year, or a day with no month, is a literal date, rendered as written.

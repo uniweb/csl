@@ -579,6 +579,8 @@ export interface DateFormatConfig {
   delimiter?: string
   /** A resolved locale: short month names and day ordinals are its terms */
   locale?: ResolvedLocale
+  /** The parts are a localized date format's: a literal date takes none of the year's affixes */
+  localized?: boolean
 }
 
 /** Apply text-case transform with nocase span protection. With `lang` (an item's language, or the

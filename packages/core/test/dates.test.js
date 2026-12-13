@@ -51,6 +51,19 @@ describe('formatDate', () => {
     expect(formatDate({ literal: 'Spring 2024' })).toBe('Spring 2024')
   })
 
+  // A literal renders in the year's place: with its affixes when the year is all the date renders,
+  // and not in a date with no year, as citeproc-js has it. Not with a year's affixes that join it to
+  // other parts, nor a localized date's. ⛔ As written, in every date: "Spring 2024", and twice where
+  // a style renders the year and the month and day apart
+  it('renders a literal date in the year\'s place', () => {
+    const literal = { literal: 'Spring 2024' }
+    expect(formatDate(literal, { dateParts: [{ name: 'year', prefix: '(', suffix: ')' }] })).toBe('(Spring 2024)')
+    expect(formatDate(literal, { dateParts: [{ name: 'month', suffix: ' ' }, { name: 'day' }] })).toBe('')
+    expect(formatDate(literal, { dateParts: [{ name: 'year', suffix: ' (' }, { name: 'month', suffix: ')' }] })).toBe('Spring 2024')
+    expect(formatDate(literal, { dateParts: [{ name: 'year', suffix: '年' }], localized: true })).toBe('Spring 2024')
+    expect(formatDate({ raw: 'in press' }, { dateParts: [{ name: 'year', prefix: '(', suffix: ')' }] })).toBe('(in press)')
+  })
+
   it('handles date ranges', () => {
     const date = { 'date-parts': [[2020], [2024]] }
     expect(formatDate(date, {
