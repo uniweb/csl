@@ -945,6 +945,19 @@ describe('quotations', () => {
   })
 })
 
+describe('a number\'s text case', () => {
+  // As it renders, in its locale's language (CSL). ⛔ It was dropped: "xxiii" for <number
+  // form="roman" text-case="uppercase"/> (the suite's textcase_UppercaseNumber)
+  it('cases a number as it renders', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0">
+  <info><title>Number case</title><id>number-case</id></info>
+  <citation><layout><number variable="volume" form="roman" text-case="uppercase"/><number variable="edition" form="long-ordinal" text-case="capitalize-first" prefix="; "/></layout></citation>
+</style>`)
+    expect(s.citation([{ item: { type: 'book', volume: '23', edition: '1' } }]).text).toBe('XXIII; First')
+  })
+})
+
 describe('a date\'s text case and formatting', () => {
   // A date part's, inside its affixes, the style's over its locale's, and the date's own (CSL).
   // ⛔ All were dropped: "Dec. 2005" for the locale's uppercase month, ABNT's "1 Mar. 2024"

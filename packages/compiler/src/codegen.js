@@ -949,6 +949,9 @@ function generateNumberElement(node, ctx, indent) {
     expr = `(${v} && !isNaN(Number(${v})) ? roman(Number(${v})) : ${v})`
   }
 
+  // The number's text case, in the language of the locale it formats in: "XXIII", "First".
+  // ⛔ It was dropped
+  if (node.textCase) expr = `applyTextCase(${expr}, ${JSON.stringify(node.textCase)}, ctx._L.lang)`
   expr = applyFormatting(expr, node, ctx)
   expr = applyAffixes(expr, node)
   expr = wrapSemantic(expr, node.variable)
