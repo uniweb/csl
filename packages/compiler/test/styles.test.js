@@ -341,14 +341,15 @@ describe('HTML structured output', () => {
   it('escapes HTML entities in text content', () => {
     const itemWithHtml = {
       ...article,
-      author: [{ family: 'O\'Brien', given: 'Jane' }],
+      author: [{ family: 'O\'Brien', given: 'Jane' }, { literal: 'Smith & <Sons>' }],
       title: 'A < B & C > D',
     }
     const bib = apaStyle.bibliography(itemWithHtml)
-    expect(bib.html).toContain('O&#x27;Brien')
+    expect(bib.html).toContain('Smith &amp; &lt;Sons&gt;')
     expect(bib.html).toContain('&lt; B &amp; C &gt;')
-    // Text output should NOT be escaped
-    expect(bib.text).toContain("O'Brien")
+    // Text output should NOT be escaped. A name's apostrophe is a curly one, as a title's is
+    expect(bib.text).toContain('O’Brien, J., & Smith & <Sons>')
+    expect(bib.html).toContain('O’Brien')
     expect(bib.text).toContain('A < B & C > D')
   })
 

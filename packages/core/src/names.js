@@ -28,7 +28,7 @@
  * @param {Array} [config.nameParts] - Per-part formatting [{name:'family', textCase:'uppercase', ...}]
  * @returns {string} Formatted name string
  */
-import { readMarkup } from './markup.js'
+import { readMarkup, readQuotes } from './markup.js'
 import { stripNocaseSpans } from './text.js'
 export function formatNames(names, config = {}) {
   if (!names || !names.length) return ''
@@ -96,7 +96,7 @@ export function formatNames(names, config = {}) {
       form,
       initials: (str) => initializeWith != null && str ? initializeGiven(str, initializeWith, !initialize, config.initializeWithHyphen) : str,
       demote: config.demoteNonDroppingParticle !== 'never',
-    })).join('|').replace(FORMATTING, '')
+    })).join('|').replace(TOKENS, '')
   }
 
   // A name's form at a level of expansion: [form, initialize, initializeWith]. In full, the given
@@ -214,8 +214,8 @@ export function formatNames(names, config = {}) {
  * non-dropping particle of its own (readParticles). "parse-names": false reads none of them.
  */
 function readName(name) {
-  name = readNameMarkup(name)
-  if (/^".+"$/.test(name.family)) return { ...name, family: name.family.slice(1, -1) }
+  if (/^".+"$/.test(name.family)) return readNameText({ ...name, family: name.family.slice(1, -1) })
+  name = readNameText(name)
   const parse = name['parse-names'] ?? true
   if (!parse || parse === 'false') return name
   const m = !name.suffix && /^(.*?)\s*,(!*)\s*(.*)$/.exec(name.given)
@@ -262,19 +262,23 @@ function readParticles(name) {
 
 /** The formatting tokens of a value's markup (core's readMarkup) */
 const FORMATTING = /[\uE000-\uE00D]/g
+/** And those of its quotations (core's readQuotes) */
+const TOKENS = /[\uE000-\uE010]/g
 
 const NAME_PARTS = ['family', 'given', 'literal', 'suffix', 'dropping-particle', 'non-dropping-particle']
 
 /**
- * A name's markup, in each of its parts, as citeproc-js reads it: an institution's "Center
- * <sup>for</sup> History" in superscript, "<b>Doe</b>" in bold. A given name that is initialized
- * has its initials without it, and a nocase span is not kept: a name is not cased as a title is.
- * ⛔ Its tags printed: "Center <sup>for</sup> History" in the text, "&lt;sup&gt;" in HTML
+ * A name's markup and quotes, in each of its parts, as citeproc-js reads them: an institution's
+ * "Center <sup>for</sup> History" in superscript, "<b>Doe</b>" in bold; a nickname's quotes in the
+ * locale's, John “Jack”, and a curly apostrophe, “O’Brien” (readQuotes, as a value's). A given name
+ * that is initialized has its initials without the markup, and a nocase span is not kept: a name
+ * is not cased as a title is. ⛔ Its tags printed: "Center <sup>for</sup> History" in the text,
+ * "&lt;sup&gt;" in HTML; and "O'Brien" beside a publisher's "O’Reilly"
  */
-function readNameMarkup(name) {
-  if (!NAME_PARTS.some((part) => typeof name[part] === 'string' && name[part].includes('<'))) return name
+function readNameText(name) {
+  if (!NAME_PARTS.some((part) => typeof name[part] === 'string' && /[<'"\u201c]/.test(name[part]))) return name
   const read = { ...name }
-  for (const part of NAME_PARTS) if (typeof read[part] === 'string') read[part] = stripNocaseSpans(readMarkup(read[part]))
+  for (const part of NAME_PARTS) if (typeof read[part] === 'string') read[part] = readQuotes(stripNocaseSpans(readMarkup(read[part])))
   return read
 }
 
@@ -374,7 +378,7 @@ function formatSingleName(name, opts) {
   const family = asFamily(name.family)
   if (!GIVEN_FIRST.test(name.family)) {
     if (form === 'short' || !given) return family
-    if (!GIVEN_FIRST.test(given.replace(FORMATTING, '').charAt(0))) return family + asGiven(given)
+    if (!GIVEN_FIRST.test(given.replace(TOKENS, '').charAt(0))) return family + asGiven(given)
     return family + ' ' + asGiven(initials(given))
   }
 

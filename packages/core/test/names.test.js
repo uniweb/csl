@@ -416,10 +416,11 @@ describe('a name\'s parts', () => {
     expect(formatNames([{ family: 'Humboldt', given: 'Alexander von' }], { nameAsSortOrder: 'all', initializeWith: '. ' })).toBe('Humboldt, A. von')
     expect(formatNames([{ family: 'Humboldt', given: 'Alexander von' }], { sortKey: true })).toBe('Humboldt|von|Alexander|')
     // After an apostrophe or a hyphen, no space, but one written after it is kept
-    expect(formatNames([{ family: "d'Alembert", given: 'Jean' }], { nameAsSortOrder: 'all' })).toBe("Alembert, Jean d'")
-    expect(formatNames([{ family: "d'Alembert", given: 'Jean' }])).toBe("Jean d'Alembert")
-    expect(formatNames([{ family: "d' Alembert", given: 'Jean' }])).toBe("Jean d' Alembert")
-    expect(formatNames([{ family: "d' Alembert", given: 'Jean' }], { nameAsSortOrder: 'all' })).toBe("Alembert, Jean d'")
+    expect(formatNames([{ family: "d'Alembert", given: 'Jean' }], { nameAsSortOrder: 'all' })).toBe('Alembert, Jean d’')
+    expect(formatNames([{ family: "d'Alembert", given: 'Jean' }])).toBe('Jean d’Alembert')
+    expect(formatNames([{ family: "d' Alembert", given: 'Jean' }])).toBe('Jean d’ Alembert')
+    expect(formatNames([{ family: "d' Alembert", given: 'Jean' }], { nameAsSortOrder: 'all' })).toBe('Alembert, Jean d’')
+    expect(formatNames([{ family: "'t Hooft", given: 'Gerard' }], { sortKey: true })).toBe('Hooft|t|Gerard|')
     expect(formatNames([{ family: 'al-Farabi', given: 'Abu Nasr' }], { sortKey: true })).toBe('Farabi|al-|Abu Nasr|')
   })
 
@@ -431,7 +432,7 @@ describe('a name\'s parts', () => {
     expect(formatNames([{ family: '"van Gogh"', given: 'Vincent' }], { nameAsSortOrder: 'all' })).toBe('van Gogh, Vincent')
     expect(formatNames([{ family: 'van Gogh', given: 'Vincent', 'non-dropping-particle': 'de' }], { nameAsSortOrder: 'all' })).toBe('van Gogh, Vincent de')
     expect(formatNames([{ family: 'Van Dyke', given: 'Dick' }], { nameAsSortOrder: 'all' })).toBe('Van Dyke, Dick')
-    expect(formatNames([{ family: "O'Brien", given: 'Pat' }], { nameAsSortOrder: 'all' })).toBe("O'Brien, Pat")
+    expect(formatNames([{ family: "O'Brien", given: 'Pat' }], { nameAsSortOrder: 'all' })).toBe('O’Brien, Pat')
     expect(formatNames([{ family: 'Humboldt', given: 'Alexander von', 'dropping-particle': 'de' }], { nameAsSortOrder: 'all' })).toBe('Humboldt, Alexander von de')
   })
 
@@ -452,13 +453,26 @@ describe('a name\'s parts', () => {
     expect(formatNames([{ literal: 'A<B Corp' }])).toBe('A<B Corp')
   })
 
+  // A name's quotes and apostrophes, as a value's (readQuotes) and as citeproc-js reads them: a
+  // curly apostrophe, a nickname's quotes in the quotation tokens the style sets in its locale's
+  // quotes. ⛔ "O'Brien" beside a publisher's "O’Reilly"
+  it('reads the quotes and the apostrophes in each part', () => {
+    expect(formatNames([{ family: "O'Brien", given: 'Pat' }, { literal: "McDonald's" }], { and: 'text', andTerm: 'and' })).toBe('Pat O’Brien and McDonald’s')
+    const jack = formatNames([{ family: 'Doe', given: 'John "Jack"' }], { nameAsSortOrder: 'all', initializeWith: '. ' })
+    expect(jack).toBe('Doe, J. \uE00EJack\uE00F')
+    expect(stripFormatting(jack)).toBe('Doe, J. “Jack”')
+    expect(formatNames([{ family: 'Doe', given: 'John "Jack"' }], { sortKey: true })).toBe('Doe||John Jack|')
+    // A family name in double quotes is taken as written, without them
+    expect(formatNames([{ family: '"Van Dyke"', given: 'Dick' }], { nameAsSortOrder: 'all' })).toBe('Van Dyke, Dick')
+  })
+
   it('joins a particle that ends in an apostrophe or a hyphen with no space, but Italian de\'', () => {
     const alembert = { family: 'Alembert', given: 'Jean', 'non-dropping-particle': 'd\u2019' }
     expect(formatNames([alembert])).toBe('Jean d\u2019Alembert')
     expect(formatNames([alembert], { nameAsSortOrder: 'all', demoteNonDroppingParticle: 'never' })).toBe('d\u2019Alembert, Jean')
     expect(formatNames([{ family: 'One', given: 'Alan', 'non-dropping-particle': 'al-' }], { form: 'short' })).toBe('al-One')
-    expect(formatNames([{ family: 'Urbino', given: 'Raffaello', 'dropping-particle': "d'" }])).toBe("Raffaello d'Urbino")
-    expect(formatNames([{ family: 'Medici', given: 'Lorenzo', 'non-dropping-particle': "de'" }])).toBe("Lorenzo de' Medici")
+    expect(formatNames([{ family: 'Urbino', given: 'Raffaello', 'dropping-particle': "d'" }])).toBe('Raffaello d’Urbino')
+    expect(formatNames([{ family: 'Medici', given: 'Lorenzo', 'non-dropping-particle': "de'" }])).toBe('Lorenzo de’ Medici')
   })
 
   it('writes a name in a script that puts the family name first that way, with no space', () => {
