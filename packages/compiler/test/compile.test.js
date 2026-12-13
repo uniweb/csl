@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { compile } from '../src/compile.js'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -25,7 +25,8 @@ async function compileAndEval(cslXml) {
   mkdirSync(tmpDir, { recursive: true })
   const tmpFile = join(tmpDir, `test-${Date.now()}-${Math.random().toString(36).slice(2)}.js`)
   writeFileSync(tmpFile, adjustedCode)
-  return import(tmpFile)
+  // Imported, the module is no longer needed on disk: test/.tmp kept every one, run after run
+  try { return await import(tmpFile) } finally { rmSync(tmpFile, { force: true }) }
 }
 
 const simpleStyle = `<?xml version="1.0" encoding="utf-8"?>

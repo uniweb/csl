@@ -14,7 +14,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { compile } from '../packages/compiler/src/compile.js'
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseFixture, expectedText, renderFixture, comparable } from './helpers/csl-suite.js'
@@ -33,7 +33,8 @@ async function compileAndEval(cslXml) {
   mkdirSync(tmpDir, { recursive: true })
   const tmpFile = join(tmpDir, `csl-suite-${Date.now()}-${Math.random().toString(36).slice(2)}.js`)
   writeFileSync(tmpFile, adjustedCode)
-  return import(tmpFile)
+  // Imported, the module is no longer needed on disk: test/.tmp kept every one, run after run
+  try { return await import(tmpFile) } finally { rmSync(tmpFile, { force: true }) }
 }
 
 /**

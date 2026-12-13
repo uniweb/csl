@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest'
 import { compile } from '../src/compile.js'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPacks } from '../../locales/generate.js'
@@ -20,7 +20,8 @@ async function compileAndEval(cslXml, options) {
   mkdirSync(tmpDir, { recursive: true })
   const tmpFile = join(tmpDir, `locale-${Date.now()}-${Math.random().toString(36).slice(2)}.js`)
   writeFileSync(tmpFile, code.replace("'@citestyle/core'", `'${corePath}'`))
-  return import(tmpFile)
+  // Imported, the module is no longer needed on disk: test/.tmp kept every one, run after run
+  try { return await import(tmpFile) } finally { rmSync(tmpFile, { force: true }) }
 }
 
 // ── Fixtures: "and", "et al.", editors, edition, volume, issue, pages, "In", accessed/retrieved,

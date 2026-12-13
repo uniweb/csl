@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { createRegistry } from '../src/registry.js'
 import { formatAll } from '../src/format.js'
 import { compile } from '../../compiler/src/compile.js'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,7 +17,8 @@ async function compileStyle(cslXml) {
   mkdirSync(tmpDir, { recursive: true })
   const tmpFile = join(tmpDir, `reg-${Date.now()}-${Math.random().toString(36).slice(2)}.js`)
   writeFileSync(tmpFile, adjusted)
-  return import(tmpFile)
+  // Imported, the module is no longer needed on disk: test/.tmp kept every one, run after run
+  try { return await import(tmpFile) } finally { rmSync(tmpFile, { force: true }) }
 }
 
 // ── Test items ──────────────────────────────────────────────────────────────

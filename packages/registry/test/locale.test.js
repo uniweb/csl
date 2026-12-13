@@ -3,7 +3,7 @@ import { createRegistry } from '../src/registry.js'
 import { format, formatAll, formatCitation } from '../src/format.js'
 import { compile } from '../../compiler/src/compile.js'
 import { buildPacks } from '../../locales/generate.js'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,7 +20,8 @@ async function compileStyle(file) {
   mkdirSync(tmpDir, { recursive: true })
   const tmpFile = join(tmpDir, `reg-locale-${Date.now()}-${Math.random().toString(36).slice(2)}.js`)
   writeFileSync(tmpFile, code.replace("'@citestyle/core'", `'${corePath}'`))
-  return import(tmpFile)
+  // Imported, the module is no longer needed on disk: test/.tmp kept every one, run after run
+  try { return await import(tmpFile) } finally { rmSync(tmpFile, { force: true }) }
 }
 
 const items = [
