@@ -67,6 +67,9 @@ export function expectedText(result) {
     .replace(/<\/div>/g, '\n')
     .replace(/<\/?i>/g, '')
     .replace(/<\/?b>/g, '')
+    // A superscript and a subscript are formatting too, as italics and bold are: their HTML is the
+    // compiled style's to get right (core's toHtml), the text is compared
+    .replace(/<\/?su[pb]>/g, '')
     .replace(/<\/?span[^>]*>/g, '')
     .replace(/&#38;/g, '&')
     .replace(/&#60;/g, '<')
