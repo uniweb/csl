@@ -488,15 +488,34 @@ export function createRegistry(style, options = {}) {
    */
   function applyConditionDisambig() {
     if (!style.meta?.disambiguateCondition || !style.citation) return
+    const set = (id, n) => disambigState.set(id, { ...disambigState.get(id), disambiguate: n })
     const rendered = new Map(itemOrder.filter((id) => itemsById.has(id)).map((id) => [id, renderCiteSingle(id)]))
-    for (const ids of groupByValue(rendered)) {
-      if (ids.length > 1) for (const id of ids) disambigState.set(id, { ...disambigState.get(id), disambiguate: true })
+    let groups = groupByValue(rendered).filter((ids) => ids.length > 1)
+    // Each cite as it renders with every test true
+    const full = new Map(groups.flat().map((id) => { set(id, true); return [id, renderCiteSingle(id)] }))
+    // A test at a time, as citeproc-js tries it: the cites alike with the first n tests true try
+    // n + 1, and a cite keeps the n that renders it unlike the others. ⛔ Every test was true: John
+    // Smith's "Book One" and "Book Two", which their titles tell apart, printed their editions as
+    // his two "Complete Works" do. Cites still alike with every test true keep them all.
+    for (let n = 1; groups.length && n <= 100; n++) {
+      const next = []
+      for (const group of groups) {
+        const now = new Map(group.map((id) => { set(id, n); return [id, renderCiteSingle(id)] }))
+        for (const ids of groupByValue(now)) {
+          if (ids.length < 2) continue
+          if (ids.every((id) => now.get(id) === full.get(id))) for (const id of ids) set(id, true)
+          else next.push(ids)
+        }
+      }
+      groups = next
     }
+    for (const id of groups.flat()) set(id, true)
   }
 
-  /** An entry's context: the disambiguate condition its cites have */
+  /** An entry's context: the disambiguate condition its cites have, the tests they make true */
   function entryCtx(item, ctx) {
-    return disambigState.get(String(item.id))?.disambiguate ? { ...ctx, _disambig: { disambiguate: true } } : ctx
+    const n = disambigState.get(String(item.id))?.disambiguate
+    return n ? { ...ctx, _disambig: { disambiguate: n } } : ctx
   }
 
   // ── Bibliography ────────────────────────────────────────────────────────

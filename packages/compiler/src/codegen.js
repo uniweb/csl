@@ -107,6 +107,19 @@ export function generate(ast, locale, options = {}) {
     body.push('')
   }
 
+  // disambiguate="true", as citeproc-js tests it: the first n of the tests a cite runs are true, n
+  // the cite's (ctx._disambig.disambiguate), which the registry raises a test at a time until the
+  // cite renders unlike the others; true makes them all true. Each cite and each entry counts its
+  // own (ctx._dn). ⛔ Every test was true: two books of John Smith's that their titles tell apart
+  // printed their editions too, "Book One, ed. 3"
+  if (ctx.disambiguates) {
+    body.push(`function _dis(ctx) {
+  const n = ctx._disambig?.disambiguate
+  return n === true || (n > 0 && !!ctx._dn && ++ctx._dn.n <= n)
+}`)
+    body.push('')
+  }
+
   // Whether two name lists are the same names, and the locale has their common term (see
   // generateNamesElement)
   if (ctx.sameNames) {
@@ -213,6 +226,9 @@ function createCodegenContext(ast, locale) {
     // position test is false. ⛔ No cite had a position, and a position="first" was false: Chicago
     // author-date's interview, cited in the text only, lost its date and medium
     testsPosition: reaches(ast, (n) => n.tests?.some((t) => t.test === 'position')),
+    // Whether the style tests disambiguate="true": each cite and each entry counts the tests it runs
+    // (ctx._dn, see _dis)
+    testsDisambiguate: reaches(ast, (n) => n.tests?.some((t) => t.test === 'disambiguate')),
   }
 }
 
@@ -635,7 +651,7 @@ function generateBibliography(bibNode, ctx) {
   // conference paper with no month, printed "Academic Press,  2021" (citeproc-js: "Academic Press,
   // 2021").
   return `export function bibliography(item, ctx = {}) {
-  ctx = { ...ctx, _secOpts: BIB_NAME_OPTS, _L: _locale(ctx)${ctx.hasSubst ? ', _sup: new Map()' : ''}${ctx.yearSuffixAfterYear ? ", _ys: { s: item['year-suffix'] }" : ''} }
+  ctx = { ...ctx, _secOpts: BIB_NAME_OPTS, _L: _locale(ctx)${ctx.hasSubst ? ', _sup: new Map()' : ''}${ctx.yearSuffixAfterYear ? ", _ys: { s: item['year-suffix'] }" : ''}${ctx.testsDisambiguate ? ', _dn: { n: 0 }' : ''} }
 ${body.code}
 ${joinCode}
   const _norm = _normalizePunctuation(_raw, ctx._L)
@@ -699,7 +715,7 @@ function generateCitation(citNode, ctx) {
   // the names, and its _delim is the delimiter before it. A citation that renders no <names> records
   // none for each cite, alike (citeproc-js groups its cites as one).
   const ys = [ctx.yearSuffixAfterYear && "s: (cite.item || cite)['year-suffix']", ctx.suffixCollapse && 'only: cite._nn?.only'].filter(Boolean)
-  const citeCtx = [ctx.hasSubst && '_sup: new Map()', ys.length && `_ys: { ${ys.join(', ')} }`, ctx.groupsCites && '_nn: cite._nn'].filter(Boolean)
+  const citeCtx = [ctx.hasSubst && '_sup: new Map()', ys.length && `_ys: { ${ys.join(', ')} }`, ctx.groupsCites && '_nn: cite._nn', ctx.testsDisambiguate && '_dn: { n: 0 }'].filter(Boolean)
   return `export function citation(cites, ctx = {}) {
   const _outerCtx = { ...ctx, _secOpts: CIT_NAME_OPTS, _L: _locale(ctx)${ctx.testsPosition ? ', position: ctx.position ?? "first"' : ''} }${sortCode ? `
   if (cites.length > 1${ctx.groupsCites ? ' && !ctx._ordered' : ''}) cites = [...cites].sort((a, b) => citationSort(a.item || a, b.item || b, ctx))` : ''}
@@ -1134,8 +1150,10 @@ function generateConditionTest(cond, ctx) {
       }
     } else if (t.test === 'disambiguate') {
       // True for a cite the registry could tell from others alike in no other way, and for its entry
-      // (meta.disambiguateCondition). ⛔ Nothing set it: MLA cited two works of one author's alike
-      allChecks.push('!!ctx._disambig?.disambiguate')
+      // (meta.disambiguateCondition), a test at a time (_dis). ⛔ Nothing set it: MLA cited two works
+      // of one author's alike
+      ctx.disambiguates = true
+      allChecks.push('_dis(ctx)')
     } else if (t.test === 'is-uncertain-date') {
       for (const v of t.values) {
         const acc = variableAccessor(v)

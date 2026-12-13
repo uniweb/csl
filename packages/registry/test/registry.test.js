@@ -507,6 +507,33 @@ describe('the disambiguate condition', () => {
     reg.addItems([book('de-1', 'Smith', 'Book One'), book('de-2', 'Smith', 'Book Two'), book('de-3', 'Brown', 'Book X')])
     expect(reg.getBibliography().map((e) => e.text)).toEqual(['Smith, Book One', 'Smith, Book Two', 'Brown'])
   })
+
+  // A test at a time, as citeproc-js tries them (CSL suite, disambiguate_IncrementalExtraText): a
+  // first test adds the title, a second the edition; the cites the title tells apart take the
+  // first alone, in the citation and in the bibliography. ⛔ Every test was true: "John Smith, Book
+  // One, ed. 3"
+  it('makes its tests true a test at a time, until the cites render apart', async () => {
+    const style = await compileStyle(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0">
+  <info><title>Incremental</title><id>incremental</id></info>
+  <macro name="text"><group delimiter=", "><names variable="author"><name/></names>
+    <choose><if disambiguate="true"><text variable="title"/></if></choose>
+    <choose><if disambiguate="true"><group delimiter=" "><label variable="edition" form="short"/><number variable="edition"/></group></if></choose>
+  </group></macro>
+  <citation><layout><text macro="text"/></layout></citation>
+  <bibliography><layout><text macro="text"/></layout></bibliography>
+</style>`)
+    const book = (id, title, edition) => ({ id, type: 'book', title, edition, author: [{ family: 'Smith', given: 'John' }] })
+    const reg = createRegistry(style)
+    reg.addItems([{ id: 'in-0', type: 'book', title: 'Book One', author: [{ family: 'Trisk', given: 'Yost' }] },
+      book('in-1', 'Book One', '3'), book('in-2', 'Book Two', '4'), book('in-3', 'Complete Works', '5'), book('in-4', 'Complete Works', '6')])
+    expect(['in-0', 'in-1', 'in-2', 'in-3', 'in-4'].map((id) => reg.cite([{ id }]).text)).toEqual([
+      'Yost Trisk', 'John Smith, Book One', 'John Smith, Book Two', 'John Smith, Complete Works, ed. 5', 'John Smith, Complete Works, ed. 6',
+    ])
+    expect(reg.getBibliography().map((e) => e.text)).toEqual([
+      'Yost Trisk', 'John Smith, Book One', 'John Smith, Book Two', 'John Smith, Complete Works, ed. 5', 'John Smith, Complete Works, ed. 6',
+    ])
+  })
 })
 
 describe('year suffix after the year', () => {

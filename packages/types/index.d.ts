@@ -237,8 +237,9 @@ export interface DisambiguationContext {
   /** Override et-al-use-first count: the names added */
   etAlUseFirst?: number
   /** Render the style's disambiguate="true" as true: the cite renders like another once names,
-   *  given names and year suffixes are added */
-  disambiguate?: boolean
+   *  given names and year suffixes are added. A number n makes the first n tests the cite runs
+   *  true, as the registry raises it a test at a time; true makes them all true */
+  disambiguate?: boolean | number
   /** The registry's probe: the names each call shows, each as it renders unexpanded, at level 1
    *  (in initials with initialsOnly) and in full, how many it shows before et al. and how many it
    *  has */
