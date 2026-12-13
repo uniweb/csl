@@ -280,6 +280,35 @@ describe('subsequent-author-substitute', () => {
   })
 })
 
+// An item the style renders nothing for has no entry, as in citeproc-js, and the entry after it
+// takes the subsequent-author-substitute from the one before it. ⛔ It had an empty one, a blank line
+describe('an entry with nothing in it', () => {
+  it('is left out of the bibliography', async () => {
+    const style = await compileStyle(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>In Text Only</title><id>in-text-only</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography subsequent-author-substitute="———"><sort><key variable="issued"/></sort>
+    <layout suffix="."><choose><if type="interview"/><else>
+      <group delimiter=". "><names variable="author"><name/></names><text variable="title"/></group>
+    </else></choose></layout>
+  </bibliography>
+</style>`)
+    const author = [{ family: 'Smith', given: 'Ann' }]
+    const reg = createRegistry(style)
+    reg.addItems([
+      { id: 'a', type: 'book', title: 'Alpha', author, issued: { 'date-parts': [[2019]] } },
+      { id: 'i', type: 'interview', title: 'On writing', author, issued: { 'date-parts': [[2020]] } },
+      { id: 'b', type: 'book', title: 'Beta', author, issued: { 'date-parts': [[2021]] } },
+    ])
+    expect(reg.getBibliography().map((e) => e.text)).toEqual(['Ann Smith. Alpha.', '———. Beta.'])
+    const chicago = await compileStyle(readFileSync(join(fixturesDir, 'chicago-author-date.csl'), 'utf-8'))
+    const reg2 = createRegistry(chicago)
+    reg2.addItems([{ id: 'i', type: 'interview', title: 'On writing', author, issued: { 'date-parts': [[2020]] } }])
+    expect(reg2.getBibliography()).toEqual([])
+  })
+})
+
 // A date given as written ("raw") is read as citeproc-js reads it, for the year suffixes, the
 // collapsing, the sort and is-uncertain-date. ⛔ It rendered nothing: "(Smith a, b)", "(Jones;
 // Adams)", "Smith, Ann. a. Alpha. P."

@@ -136,6 +136,26 @@ describe('formatAll()', () => {
     expect(texts.some(t => t.includes('Lee'))).toBe(true)
   })
 
+  // An item the style renders nothing for has no entry, as in a registry's bibliography. ⛔ It had
+  // an empty one
+  it('leaves out an entry with nothing in it', async () => {
+    const { code } = compile(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>In Text Only</title><id>in-text-only</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout suffix="."><choose><if type="interview"/><else><text variable="title"/></else></choose></layout></bibliography>
+</style>`)
+    const file = join(__dirname, '.in-text-only-format-test.mjs')
+    writeFileSync(file, code)
+    try {
+      const style = await import(file)
+      const entries = formatAll(style, [{ id: 'i', type: 'interview', title: 'On writing' }, item2])
+      expect(entries.map((e) => e.text)).toEqual(['The Art of Testing.'])
+    } finally {
+      rmSync(file)
+    }
+  })
+
   it('returns empty array for empty input', () => {
     expect(formatAll(apa, [])).toEqual([])
   })

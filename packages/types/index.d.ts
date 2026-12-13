@@ -400,7 +400,7 @@ export interface Registry {
   getItem(id: string): CslItem | undefined
   /** Format a citation cluster */
   cite(cites: CiteRef[], ctx?: FormatContext): FormattedCitation
-  /** Get the formatted bibliography in sort order */
+  /** Get the formatted bibliography in sort order; an item the style renders nothing for has no entry */
   getBibliography(ctx?: FormatContext): FormattedEntry[]
   /** Number of items in the registry */
   readonly size: number
@@ -412,7 +412,7 @@ export declare function createRegistry(style: CompiledStyle, options?: RegistryO
 /** Format a single bibliography entry (no registry needed) */
 export declare function format(style: CompiledStyle, item: CslItem, ctx?: FormatContext): FormattedEntry
 
-/** Format multiple bibliography entries with basic sorting (no registry needed) */
+/** Format multiple bibliography entries with basic sorting (no registry needed); an item the style renders nothing for has no entry */
 export declare function formatAll(style: CompiledStyle, items: CslItem[], ctx?: FormatContext): FormattedEntry[]
 
 /** Format a single inline citation (no registry needed) */

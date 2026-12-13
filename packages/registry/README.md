@@ -143,7 +143,7 @@ Returns `{ text: string, html: string }`.
 
 ### `registry.getBibliography(ctx?)`
 
-Get the full formatted bibliography, in `ctx.locale` if given, else the registry's locale. Items are sorted per the style's sort rules. Returns an array of `FormattedEntry` objects:
+Get the full formatted bibliography, in `ctx.locale` if given, else the registry's locale. Items are sorted per the style's sort rules. An item the style renders nothing for has no entry, as in citeproc-js: Chicago's interview with no archive or link, which it cites in the text only. Returns an array of `FormattedEntry` objects:
 
 ```javascript
 {
@@ -164,7 +164,7 @@ Format a single bibliography entry without a registry. Returns `{ text, html, pa
 
 ### `formatAll(style, items, ctx?)`
 
-Format multiple bibliography entries. Applies the style's sort order (its sort keys in `ctx.locale`) and assigns citation numbers. Returns an array of `{ text, html, parts, links }`.
+Format multiple bibliography entries. Applies the style's sort order (its sort keys in `ctx.locale`) and assigns citation numbers. Returns an array of `{ text, html, parts, links }`, without an entry for an item the style renders nothing for.
 
 ### `formatCitation(style, cites, ctx?)`
 

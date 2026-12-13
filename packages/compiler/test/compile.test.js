@@ -313,6 +313,22 @@ describe('where two elements meet', () => {
   })
 })
 
+describe('the layout\'s affixes', () => {
+  // A bibliography layout's prefix goes before what it renders, and neither affix goes around
+  // nothing, as citeproc-js has them. ⛔ Both went after it: "T> .", and "> ." for an entry with
+  // nothing in it (Chicago's interview with no archive or link, cited in the text only)
+  it('puts them around the entry, and not around nothing', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Layout Affixes</title><id>layout-affixes</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout prefix="&gt; " suffix="."><text variable="title"/></layout></bibliography>
+</style>`)
+    expect(s.bibliography({ type: 'book', title: 'T' }).text).toBe('> T.')
+    expect(s.bibliography({ type: 'book' }).text).toBe('')
+  })
+})
+
 describe('name-parts', () => {
   const style = `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">

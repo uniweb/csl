@@ -579,11 +579,15 @@ function generateBibliography(bibNode, ctx) {
   if (secondFieldAlign && body.parts.length > 1) {
     joinCode = `  const _first = ${body.parts[0]}
   const _rest = [${body.parts.slice(1).join(', ')}].filter(v => v !== '').join(${delimiter})
-  const _raw = (_first ? _first + (/\\s[\\uE000-\\uE00F\\uE020-\\uE022]*$/.test(_first) ? '' : ' ') : '') + _rest`
+  const _body = (_first ? _first + (/\\s[\\uE000-\\uE00F\\uE020-\\uE022]*$/.test(_first) ? '' : ' ') : '') + _rest`
   } else {
-    joinCode = `  const _layout = [${body.parts.join(', ')}].filter(v => v !== '')
-  const _raw = _layout.join(${delimiter})`
+    joinCode = `  const _body = [${body.parts.join(', ')}].filter(v => v !== '').join(${delimiter})`
   }
+  // The layout's affixes go around what it renders, and not around nothing, as citeproc-js has them.
+  // ⛔ Both went after it: a prefix "> " printed "T> .", and an entry with nothing in it ".", as
+  // Chicago's interview with no archive or link, which CMOS cites in the text only
+  const affixed = [layout.prefix && JSON.stringify(layout.prefix), '_body', layout.suffix && JSON.stringify(layout.suffix)].filter(Boolean)
+  joinCode += `\n  const _raw = ${affixed.length > 1 ? '_body && ' + affixed.join(' + ') : '_body'}`
 
   ctx.reach.punctuation = true
 
@@ -597,7 +601,7 @@ function generateBibliography(bibNode, ctx) {
   return `export function bibliography(item, ctx = {}) {
   ctx = { ...ctx, _secOpts: BIB_NAME_OPTS, _L: _locale(ctx)${ctx.hasSubst ? ', _sup: new Map()' : ''}${ctx.yearSuffixAfterYear ? ", _ys: { s: item['year-suffix'] }" : ''} }
 ${body.code}
-${joinCode}${layout.prefix ? ` + ${JSON.stringify(layout.prefix)}` : ''}${layout.suffix ? ` + ${JSON.stringify(layout.suffix)}` : ''}
+${joinCode}
   const _norm = _normalizePunctuation(_raw, ctx._L)
   const text = stripFormatting(_norm)
   const html = '<div class="csl-entry">' + toHtml(_norm) + '</div>'

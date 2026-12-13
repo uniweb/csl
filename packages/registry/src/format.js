@@ -48,7 +48,8 @@ export function formatAll(style, items, ctx = {}) {
   }
   // Assign citation numbers (shallow-clone to avoid mutating user's items)
   sorted = sorted.map((item, i) => ({ ...item, 'citation-number': i + 1 }))
-  return sorted.map(item => style.bibliography(item, ctx))
+  // An item the style renders nothing for has no entry, as in a registry's bibliography
+  return sorted.map(item => style.bibliography(item, ctx)).filter(entry => entry.text !== '')
 }
 
 /**

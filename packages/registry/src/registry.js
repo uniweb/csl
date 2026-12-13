@@ -598,15 +598,18 @@ export function createRegistry(style, options = {}) {
     // entry renders are set against the entry before's, by the style (core's subsequentAuthor).
     // ⛔ The registry cut the substitute into the text and the HTML by the item's raw names, apart:
     // AMS's "——. A., 2013:" for "——, 2013:", the HTML right; no rule but complete-all, no label kept
+    // An item the style renders nothing for has no entry, as in citeproc-js: Chicago's interview with
+    // no archive or link, which CMOS cites in the text only. ⛔ It had an empty one, a blank line
     const sub = options.subsequentAuthorSubstitute ?? style.meta?.subsequentAuthorSubstitute ?? null
-    if (sub == null) return items.map(item => style.bibliography(item, ctx))
+    if (sub == null) return items.map(item => style.bibliography(item, ctx)).filter(entry => entry.text !== '')
     const rule = style.meta?.subsequentAuthorSubstituteRule
     let prev = null
-    return items.map((item) => {
+    return items.flatMap((item) => {
       const sas = { sub, rule, prev }
       const entry = style.bibliography(item, { ...ctx, _sas: sas })
+      if (entry.text === '') return []
       prev = sas.done ? { names: sas.names, etAl: sas.etAl } : null
-      return entry
+      return [entry]
     })
   }
 
