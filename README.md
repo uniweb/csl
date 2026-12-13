@@ -23,7 +23,7 @@ entries[0].links  // { doi: 'https://doi.org/10.1234/example' }
 
 Citation formatting on the web is stuck between two bad options:
 
-1. **citeproc-js** — The reference CSL implementation. ~120KB of runtime interpreter that parses XML on every page load, produces flat strings with no structure, and was designed for word-processor plugins — not the web.
+1. **citeproc-js** — The reference CSL implementation. ~97KB (minified and gzipped) of runtime interpreter that parses XML on every page load, produces flat strings with no structure, and was designed for word-processor plugins — not the web.
 
 2. **Hand-written formatters** — Tiny bundles, but every new style means hundreds of lines of bespoke code. Can't leverage the 10,000+ community-maintained CSL styles.
 
@@ -31,13 +31,13 @@ Citation formatting on the web is stuck between two bad options:
 
 ### What you get
 
-**Several times smaller bundles.** Minified and gzipped, your first style is 9-29KB with the shared core: about 9KB for a short style like Nature, 21KB for APA, 29KB for Chicago author-date. Each additional style adds 3-22KB. Compare that to ~120KB for citeproc-js before you format a single citation.
+**Several times smaller bundles.** Minified and gzipped, your first style is 14-34KB with the shared core: about 14KB for a short style like Nature, 26KB for APA, 34KB for Chicago author-date. Each additional style adds 4-24KB. Compare that to ~97KB for citeproc-js before you format a single citation.
 
 | | citeproc-js | Citestyle |
 |---|---|---|
-| First style | ~120KB + locale XML | 9-29KB (core + style) |
-| Each additional style | ~0 (shared engine) | 3-22KB |
-| Total for 3 styles | ~120KB | 17-52KB |
+| First style | ~97KB + locale XML | 14-34KB (core + style) |
+| Each additional style | ~0 (shared engine) | 4-24KB |
+| Total for 3 styles | ~97KB | 18-58KB |
 
 **Structured output.** Every other CSL processor returns a flat string. Citestyle gives you four representations of every formatted entry:
 
@@ -83,7 +83,7 @@ npx citestyle compile my-university.csl -o my-university.js
 - **Documentation sites** — technical writing with proper citations
 - **Digital humanities projects** — archives, bibliographies, reading lists
 - **Web-first academic publishing** — journals, conferences, preprint servers
-- **Any web project** that needs citation formatting without a 120KB runtime
+- **Any web project** that needs citation formatting without a ~97KB runtime
 
 This targets the medium where most academic content is consumed today: the web.
 
@@ -148,7 +148,7 @@ const cite = formatCitation(apa, [{ item, locator: '42', label: 'page' }])
 
 ### Format in another language
 
-A compiled style formats in its default locale. For another language, pass a locale pack from [`@citestyle/locales`](./packages/locales), one module per official CSL locale (~3-4KB gzipped):
+A compiled style formats in its default locale. For another language, pass a locale pack from [`@citestyle/locales`](./packages/locales), one module per official CSL locale (~4KB gzipped):
 
 ```javascript
 import { format, createRegistry } from '@citestyle/registry'
@@ -218,7 +218,7 @@ const result = validateItem(item)
 | | citeproc-js | citeproc-rs | Citation.js | **Citestyle** |
 |---|---|---|---|---|
 | **Architecture** | Runtime interpreter | WASM interpreter | Runtime interpreter | **Build-time compiler** |
-| **Bundle size** | ~120KB + locale XML | ~200KB+ WASM | ~50KB + deps | **~9-13KB** |
+| **Bundle size** | ~97KB + locale XML | ~200KB+ WASM | ~50KB + deps | **~14-34KB** |
 | **Output** | Flat string | Flat string | Flat string | **HTML + parts + links** |
 | **Auto-linking** | No | No | No | **DOIs, URLs** |
 | **CSS styling** | No | No | No | **Per-field classes** |
@@ -242,7 +242,7 @@ const result = validateItem(item)
 ┌─────────────────────────────────────────────────────┐
 │                     RUNTIME                          │
 │                                                      │
-│  @citestyle/core (~6-8KB)                            │
+│  @citestyle/core (~13KB)                             │
 │  Names · dates · text-case · numbers · HTML          │
 │       ▲                       ▲                      │
 │       │                       │                      │
@@ -267,10 +267,10 @@ const result = validateItem(item)
 | Package | Purpose | Size |
 |---|---|---|
 | [`@citestyle/compiler`](./packages/compiler) | CSL XML → JS compiler (build tool) | Dev dependency |
-| [`@citestyle/core`](./packages/core) | Shared runtime helpers (names, dates, text-case, HTML) | ~6-8KB |
-| [`@citestyle/registry`](./packages/registry) | Citation state (numbering, sorting, disambiguation) | ~5-8KB |
-| [`@citestyle/styles`](./packages/styles) | Nine pre-compiled popular styles | 3-22KB each |
-| [`@citestyle/locales`](./packages/locales) | One locale pack per official CSL locale, chosen at format time | ~3-4KB gzipped each |
+| [`@citestyle/core`](./packages/core) | Shared runtime helpers (names, dates, text-case, HTML) | ~13KB |
+| [`@citestyle/registry`](./packages/registry) | Citation state (numbering, sorting, disambiguation) | ~3.5KB |
+| [`@citestyle/styles`](./packages/styles) | Nine pre-compiled popular styles | 4-24KB each |
+| [`@citestyle/locales`](./packages/locales) | One locale pack per official CSL locale, chosen at format time | ~4KB gzipped each |
 | [`@citestyle/bibtex`](./packages/bibtex) | BibTeX ↔ CSL-JSON parser/serializer | Optional |
 | [`@citestyle/ris`](./packages/ris) | RIS ↔ CSL-JSON parser/serializer | Optional |
 | [`@citestyle/types`](./packages/types) | TypeScript type definitions | Dev dependency |

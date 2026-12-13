@@ -56,9 +56,9 @@ The same approach behind Tailwind CSS (utility classes → optimized CSS) and Gr
 
 **Standard styles.** The compiler reads standard `.csl` files from the [official CSL repository](https://github.com/citation-style-language/styles) — the same 10,000+ community-maintained styles that Zotero, Mendeley, and every other reference manager uses. Your institution's custom style, an obscure journal format — if it's valid CSL, it compiles.
 
-**Tree-shaking at two levels.** Each compiled style is a standalone ES module. Import APA and not MLA → MLA is never in your bundle. But it goes deeper: each compiled style only imports the specific core helpers it uses. A style with no date formatting doesn't pull in `formatDate`. An interpreter can't do this — it must ship the entire formatting engine because it doesn't know which style will be loaded at runtime. The shared runtime is ~6-8KB; each compiled style adds ~3-5KB. Your first style ships in ~9-13KB total.
+**Tree-shaking at two levels.** Each compiled style is a standalone ES module. Import APA and not MLA → MLA is never in your bundle. But it goes deeper: each compiled style only imports the specific core helpers it uses. A style with no date formatting doesn't pull in `formatDate`. An interpreter can't do this — it must ship the entire formatting engine because it doesn't know which style will be loaded at runtime. The shared runtime is ~13KB minified and gzipped; each compiled style adds 4-24KB. Your first style ships in 14-34KB total.
 
-**Locale terms as data.** An interpreter loads locale XML (~20KB) as a separate file at runtime — month names, ordinal suffixes, "et al.", "and", punctuation rules. A compiled style carries what it can reach of the en-US terms, of its default locale's and of its own `<locale>` data, so it formats in its default locale with no locale loading at all. For another language, pass a locale pack (`citestyle/locales/fr-FR`, ~3-4KB gzipped): plain data, imported like any module, resolved once.
+**Locale terms as data.** An interpreter loads locale XML (~33KB) as a separate file at runtime — month names, ordinal suffixes, "et al.", "and", punctuation rules. A compiled style carries what it can reach of the en-US terms, of its default locale's and of its own `<locale>` data, so it formats in its default locale with no locale loading at all. For another language, pass a locale pack (`citestyle/locales/fr-FR`, ~4KB gzipped): plain data, imported like any module, resolved once.
 
 **Pure functions.** `format(style, item)` has no side effects, no global state, no initialization step. Same input, same output. Works in browsers, Node, edge functions, workers, SSR — anywhere JavaScript runs. The registry is the only stateful piece, and it's opt-in for when you need cross-reference features.
 
@@ -212,7 +212,7 @@ CSL spec coverage is comprehensive for web use cases — the complete rendering 
 | | citeproc-js | citeproc-rs | Citation.js | **Citestyle** |
 |---|---|---|---|---|
 | **Architecture** | Runtime interpreter | WASM interpreter | Runtime interpreter | **Build-time compiler** |
-| **Bundle** | ~120KB + locale XML | ~200KB+ WASM | ~50KB + deps | **~9-13KB** |
+| **Bundle** | ~97KB + locale XML | ~200KB+ WASM | ~50KB + deps | **~14-34KB** |
 | **Output** | Flat string | Flat string | Flat string | **HTML + text + parts + links** |
 | **Auto-linking** | No | No | No | **DOIs and URLs** |
 | **CSS classes** | No | No | No | **Per-field** |
@@ -225,10 +225,10 @@ CSL spec coverage is comprehensive for web use cases — the complete rendering 
 
 | Package | What it does | When to install separately |
 |---|---|---|
-| [`@citestyle/core`](https://www.npmjs.com/package/@citestyle/core) | Shared formatting runtime (~6-8KB) | Building a custom formatter on the low-level API |
-| [`@citestyle/registry`](https://www.npmjs.com/package/@citestyle/registry) | Citation state (~5-8KB) | Need the registry without BibTeX parsing |
-| [`@citestyle/styles`](https://www.npmjs.com/package/@citestyle/styles) | 9 pre-compiled styles (~3-5KB each) | Only need styles + core, nothing else |
-| [`@citestyle/locales`](https://www.npmjs.com/package/@citestyle/locales) | A locale pack per CSL locale (~3-4KB gzipped each) | Serving packs as static JSON files |
+| [`@citestyle/core`](https://www.npmjs.com/package/@citestyle/core) | Shared formatting runtime (~13KB) | Building a custom formatter on the low-level API |
+| [`@citestyle/registry`](https://www.npmjs.com/package/@citestyle/registry) | Citation state (~3.5KB) | Need the registry without BibTeX parsing |
+| [`@citestyle/styles`](https://www.npmjs.com/package/@citestyle/styles) | 9 pre-compiled styles (4-24KB each) | Only need styles + core, nothing else |
+| [`@citestyle/locales`](https://www.npmjs.com/package/@citestyle/locales) | A locale pack per CSL locale (~4KB gzipped each) | Serving packs as static JSON files |
 | [`@citestyle/bibtex`](https://www.npmjs.com/package/@citestyle/bibtex) | BibTeX ↔ CSL-JSON | Only need BibTeX conversion |
 | [`@citestyle/ris`](https://www.npmjs.com/package/@citestyle/ris) | RIS ↔ CSL-JSON | Working with PubMed/RIS data |
 | [`@citestyle/compiler`](https://www.npmjs.com/package/@citestyle/compiler) | CSL XML → JS compiler | Compiling custom `.csl` files |
@@ -240,7 +240,7 @@ CSL spec coverage is comprehensive for web use cases — the complete rendering 
 ┌─────────────────────────────────────────────────────┐
 │                    BUILD TIME                       │
 │                                                     │
-│  apa.csl ──→ Citestyle Compiler ──→ apa.js (~3-5KB) │
+│  apa.csl ──→ Citestyle Compiler ──→ apa.js (~16KB)  │
 │  en-US terms inlined; locale packs at format time   │
 └─────────────────────────────────────────────────────┘
                         │
@@ -248,7 +248,7 @@ CSL spec coverage is comprehensive for web use cases — the complete rendering 
 ┌─────────────────────────────────────────────────────┐
 │                     RUNTIME                         │
 │                                                     │
-│  @citestyle/core (~6-8KB)                           │
+│  @citestyle/core (~13KB)                            │
 │  Names · dates · text-case · numbers · HTML         │
 │       ▲                       ▲                     │
 │       │                       │                     │

@@ -1,6 +1,6 @@
 # @citestyle/compiler
 
-Transform any [CSL](https://citationstyles.org/) style into a lightweight JavaScript module at build time. The compiled output is a self-contained ES module (~3-5KB) that formats citations and bibliographies as pure function calls — no XML parsing, no runtime interpreter, no dependencies beyond `@citestyle/core`.
+Transform any [CSL](https://citationstyles.org/) style into a lightweight JavaScript module at build time. The compiled output is a self-contained ES module (4-24KB minified and gzipped for the nine styles of `@citestyle/styles`) that formats citations and bibliographies as pure function calls — no XML parsing, no runtime interpreter, no dependencies beyond `@citestyle/core`.
 
 This is a **build tool**. Install it as a dev dependency, compile your styles once, and ship only the tiny output modules to production.
 
@@ -105,6 +105,16 @@ items.sort((a, b) => apa.bibliographySort(a, b, { locale: fr })) // sort keys in
 The style resolves the pack once (CSL's locale fallback: its own `<locale>` elements over the pack, the pack over en-US) and keeps the result. Without `locale` it formats in its default locale, which `--locale` sets at compile time.
 
 Title case is for English items (CSL 1.0.2): the item's `language`, else the language of the style's default locale (`--locale`'s, if given), decides whether a title-cased variable or macro is cased. The pack passed as it formats does not.
+
+### Upgrading from 1.1: recompile your styles
+
+A style compiled by 1.2 imports functions of `@citestyle/core` 1.2 that 1.1 doesn't have: use it with core 1.2 or later. Recompile the styles you compiled with 1.1, too. Core 1.2 runs them, with its own fixes (title case, dates, a name's parts), but they miss what a style compiled by 1.2 reads and renders itself:
+
+- With `@citestyle/registry` 1.3, a style compiled by 1.1 groups and collapses no author-date cites, and prints no subsequent-author-substitute ("———"). The registry plans both, and a style compiled by 1.2 renders them.
+- It doesn't pass core the style's `demote-non-dropping-particle`, so core 1.2 places a particle as CSL's default does: "Beethoven, L. van" where APA, which says `never`, prints "van Beethoven, L.".
+- It prints a year before the common era as "-44", where 1.2 prints "44 BC", and reads no date given as written (`raw`).
+
+The nine styles of `@citestyle/styles` 1.2 are compiled by 1.2.
 
 ### Locale files
 

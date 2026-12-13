@@ -173,6 +173,10 @@ Format multiple bibliography entries. Applies the style's sort order (its sort k
 
 Format a single citation cluster without a registry. Each cite must include an `item` property (not an `id`, since there's no registry to look it up from). Returns `{ text, html }`.
 
+## Upgrading from 1.2
+
+Registry 1.3 plans author-date grouping and collapsing, and subsequent-author-substitute, and the style renders them: a style compiled by `@citestyle/compiler` 1.2 or later (the styles of `@citestyle/styles` 1.2 are). A style compiled earlier formats as before, but groups no cites and prints no substitute: recompile it.
+
 ## What the registry handles automatically
 
 - **Citation numbering** — Numeric styles get `[1]`, `[2]`, etc.: in the order the items were added (IEEE, Vancouver), or in the bibliography's order where it is sorted by author (ACM SIG Proceedings)

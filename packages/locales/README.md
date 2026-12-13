@@ -1,6 +1,6 @@
 # @citestyle/locales
 
-Format a compiled citation style in any of the official [CSL](https://citationstyles.org/) languages. One module per CSL locale (`@citestyle/locales/fr-FR`, `@citestyle/locales/de-DE`, …), each exporting a **locale pack**: the language's terms ("et", "Hrsg.", "p."), ordinals ("2ᵉ", "2.", "2.ª"), month names, date formats, quotation marks and punctuation rules, as plain data. About 3–4 KB gzipped each.
+Format a compiled citation style in any of the official [CSL](https://citationstyles.org/) languages. One module per CSL locale (`@citestyle/locales/fr-FR`, `@citestyle/locales/de-DE`, …), each exporting a **locale pack**: the language's terms ("et", "Hrsg.", "p."), ordinals ("2ᵉ", "2.", "2.ª"), month names, date formats, quotation marks and punctuation rules, as plain data. About 4 KB gzipped each.
 
 ```bash
 npm install @citestyle/locales

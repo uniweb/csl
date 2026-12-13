@@ -1,6 +1,6 @@
 # @citestyle/styles
 
-Nine popular citation styles, pre-compiled and ready to import. Each style is ~3-5KB — a compiled JavaScript module that formats citations and bibliographies as pure function calls with zero runtime overhead.
+Nine popular citation styles, pre-compiled and ready to import. Each style is 4-24KB minified and gzipped (Nature 3.7KB, APA 16KB, Chicago author-date 24KB), plus the `@citestyle/core` they share — a compiled JavaScript module that formats citations and bibliographies as pure function calls with zero runtime overhead.
 
 These are the same styles you'd get by running the `@citestyle/compiler` on official `.csl` files, just pre-built so you can `npm install` and go.
 

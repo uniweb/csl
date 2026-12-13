@@ -10,7 +10,7 @@ Shared runtime library for the Citestyle ecosystem. Every compiled CSL style imp
 npm install @citestyle/core
 ```
 
-~6-8KB. Zero dependencies. Works in Node.js and browsers.
+~13KB minified and gzipped, of which a compiled style bundles what it uses (about 10KB). Zero dependencies. Works in Node.js and browsers.
 
 ## What it does
 
