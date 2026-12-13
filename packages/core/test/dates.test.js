@@ -76,6 +76,30 @@ describe('formatDate', () => {
     expect(range([1999, 5, 3], [2000, 6, 9], text)).toBe('3 May 1999\u20139 June 2000')
   })
 
+  // A month or a day that is not a number, or is 0, is none, as citeproc-js reads it.
+  // ⛔ "00/00/2000"
+  it('takes an empty month or day as none', () => {
+    const numeric = { dateParts: [{ name: 'month', form: 'numeric-leading-zeros', suffix: '/' }, { name: 'day', form: 'numeric-leading-zeros', suffix: '/' }, { name: 'year' }] }
+    expect(formatDate({ 'date-parts': [['2000', '', '']] }, numeric)).toBe('2000')
+    expect(formatDate({ 'date-parts': [[2000, 0, 0]] }, numeric)).toBe('2000')
+    expect(formatDate({ 'date-parts': [['2000', '3', '']] }, numeric)).toBe('03/2000')
+  })
+
+  // A month from 13 to 24 is a season, as citeproc-js reads it (13 to 16 Spring to Winter, and
+  // again 17 to 20 and 21 to 24), and none in a number; the date's season renders when it has no
+  // month. ⛔ The month's number, "13", or nothing; and the season before the month, "Winter 2018"
+  it('reads a season from the month, and the date\'s season when it has no month', () => {
+    const month = { dateParts: [{ name: 'month' }] }
+    const monthYear = { dateParts: [{ name: 'month', suffix: ' ' }, { name: 'year' }] }
+    expect([13, 17, 22, 24, 60, -1].map((m) => formatDate({ 'date-parts': [[1965, m]] }, month))).toEqual(['Spring', 'Spring', 'Summer', 'Winter', '', ''])
+    expect(formatDate({ 'date-parts': [[1965, 13]] }, { dateParts: [{ name: 'month', form: 'numeric' }] })).toBe('')
+    expect(formatDate({ 'date-parts': [[1999, 21], [2001, 22]] }, monthYear)).toBe('Spring 1999\u2013Summer 2001')
+    expect(formatDate({ 'date-parts': [[1999, 22], [1999, 21]] }, monthYear)).toBe('Summer\u2013Spring 1999')
+    expect(formatDate({ 'date-parts': [[2018]], season: 1 }, monthYear)).toBe('Spring 2018')
+    expect(formatDate({ 'date-parts': [[2018]], season: 'Easter' }, monthYear)).toBe('Easter 2018')
+    expect(formatDate({ 'date-parts': [[2018, 3]], season: 4 }, monthYear)).toBe('March 2018')
+  })
+
   // The range delimiter of the largest part that differs (CSL's example), and an open range, whose
   // end year is 0. ⛔ "May–June 2008/2009", and "1987–0"
   it('takes the range delimiter of the part it splits at, and an open range', () => {

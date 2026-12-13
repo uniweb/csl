@@ -48,17 +48,19 @@ export function formatDate(date, config = {}, yearSuffix) {
     return s
   }
 
+  // A month or a day is a number: one that is not, or is 0, is none, as citeproc-js reads it.
+  // ⛔ "00/00/2000" for the date-parts ["2000", "", ""]
   const dp = parts[0]
   const year = dp[0]
-  const month = dp.length > 1 ? dp[1] : undefined
-  const day = dp.length > 2 ? dp[2] : undefined
+  const month = number(dp[1])
+  const day = number(dp[2])
 
   // Check for date range (two date-parts arrays)
   const hasRange = parts.length > 1 && parts[1].length > 0
-  const dp2 = hasRange ? parts[1] : null
-  const year2 = dp2 ? dp2[0] : undefined
-  const month2 = dp2 && dp2.length > 1 ? dp2[1] : undefined
-  const day2 = dp2 && dp2.length > 2 ? dp2[2] : undefined
+  const dp2 = hasRange ? parts[1] : []
+  const year2 = dp2[0]
+  const month2 = number(dp2[1])
+  const day2 = number(dp2[2])
 
   const terms = { monthTerms, seasonTerms, locale }
   const start = { year, month, day, date }
@@ -107,6 +109,10 @@ export function formatDate(date, config = {}, yearSuffix) {
 
 const DATE_PARTS = ['year', 'month', 'day']
 
+function number(v) {
+  return parseInt(v, 10) || undefined
+}
+
 /**
  * Format a single date part.
  */
@@ -124,10 +130,17 @@ function formatDatePart(cfg, vals, terms) {
   }
 
   if (name === 'month') {
-    if (date && date.season) {
-      return terms.seasonTerms[String(date.season)] || ''
+    // A season: a month from 13 to 24, as citeproc-js reads it (13 to 16 are Spring to Winter, and
+    // again 17 to 20 and 21 to 24), in words; or, with no month, the date's season, a term from 1 to
+    // 4 or as written. ⛔ No season for a month, and the date's season before its month
+    if (month > 12) {
+      return month > 24 || form === 'numeric' || form === 'numeric-leading-zeros' ? '' : terms.seasonTerms[(month - 13) % 4 + 1] || ''
     }
-    if (month == null) return ''
+    if (month == null) {
+      const season = date && date.season
+      return !season ? '' : /^[1-4]$/.test(season) ? terms.seasonTerms[season] || '' : String(season)
+    }
+    if (month < 1) return ''
     if (form === 'numeric') return String(month)
     if (form === 'numeric-leading-zeros') return String(month).padStart(2, '0')
     let word

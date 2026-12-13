@@ -91,6 +91,8 @@ formatDate(
 // → "2024, March 15"
 ```
 
+A month or a day that is not a number, or is 0, is none (`["2000", "", ""]` is the year 2000). A month from 13 to 24 is a season, as citeproc-js reads it: 13 to 16 are Spring to Winter, and again 17 to 20 and 21 to 24, rendered in words and not as a number. The date's own `season` (a term from 1 to 4, or a name as written) renders when it has no month.
+
 A range (two date-parts arrays) splits at the largest part that differs: that part and the ones below it render for each date, around that part's `rangeDelimiter` (an en dash by default), and the parts above it once, as CSL says. An end year of 0 is an open range.
 
 ```javascript
