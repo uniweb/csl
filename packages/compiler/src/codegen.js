@@ -530,6 +530,12 @@ function buildMeta(ast) {
     meta.givennameDisambiguationRule = ast.citation.givennameDisambiguationRule || 'by-cite'
   }
 
+  // Whether the style tests disambiguate="true": the registry renders it true for cites alike after
+  // the names, the given names and the year suffixes it adds
+  if (reaches(ast, (n) => n.tests?.some((t) => t.test === 'disambiguate'))) {
+    meta.disambiguateCondition = true
+  }
+
   // Expose collapse mode for cite collapsing in registry
   if (ast.citation?.collapseAttr) {
     meta.collapse = ast.citation.collapseAttr
@@ -1124,7 +1130,9 @@ function generateConditionTest(cond, ctx) {
         allChecks.push(`(${acc} != null && _num(${acc}))`)
       }
     } else if (t.test === 'disambiguate') {
-      allChecks.push('ctx.disambiguate')
+      // True for a cite the registry could tell from others alike in no other way, and for its entry
+      // (meta.disambiguateCondition). ⛔ Nothing set it: MLA cited two works of one author's alike
+      allChecks.push('!!ctx._disambig?.disambiguate')
     } else if (t.test === 'is-uncertain-date') {
       for (const v of t.values) {
         const acc = variableAccessor(v)

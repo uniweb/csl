@@ -92,6 +92,7 @@ Use `createRegistry()` instead when you need any of the cross-reference features
 | Citation numbering (IEEE, Vancouver) | No | Yes |
 | Year-suffix disambiguation (2024a, 2024b) | No | Yes |
 | Name disambiguation (expand initials/names) | No | Yes |
+| A style's `disambiguate="true"` (MLA's "Smith, Book One") | No | Yes |
 | Cite collapsing ([1-3] or "Smith 2020, 2021") | No | Yes |
 | Subsequent-author-substitute (em-dash) | No | Yes |
 
@@ -179,5 +180,6 @@ Format a single citation cluster without a registry. Each cite must include an `
 - **Citation sorting** — Orders a citation's cites by the style's citation `<sort>`, before collapsing them
 - **Year-suffix disambiguation** — When two cites render alike, once their names are disambiguated, the registry assigns suffixes: Smith (2024a), Smith (2024b), in the bibliography's order (CSL); after "z" come "aa", "ab"
 - **Name disambiguation** — Expands initials or adds names to distinguish ambiguous citations, following the style's `disambiguate-add-givenname` rules (5 rule variants supported); a cite keeps them only when they tell it apart
+- **The disambiguate condition** — A style's `<if disambiguate="true">` is true for the cites still alike once names, given names and year suffixes are added (CSL tries it last), and for their bibliography entries, as citeproc-js renders it: MLA cites two works of Jane Smith's as `(Smith, Book One 23)` and `(Smith, Book Two 45)`. A cite's accessed date tells it from none
 - **Cite collapsing** — Numeric ranges: `[1, 2, 3, 5]` → `[1-3, 5]`. Author-date: cites whose names render alike are grouped, moved next to the first of them when the citation sorts its cites; with `collapse="year"`, `(Smith 2020, p. 5; Smith 2021)` → `(Smith 2020, p. 5, 2021)`, with `"year-suffix"`, `(Smith 2020a, b)`, with `"year-suffix-ranged"`, `(Smith 2020a–c)`; a `cite-group-delimiter` alone groups them. A cite keeps all it renders but its names, and the style renders the cluster, its HTML as any citation's. The delimiters are citeproc-js's
 - **Subsequent-author-substitute** — Replaces the names an entry shares with the entry before with the style's substitute ("———"), as its `subsequent-author-substitute-rule` says: the whole list (`complete-all`, the default), each name of it (`complete-each`), each name that matches from the first (`partial-each`), or the first (`partial-first`). The style renders it, in the first names an entry renders or a title in their place, the names' label and affixes kept ("———, editor."): the registry renders the entries in order and passes each the names the entry before rendered

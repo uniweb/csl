@@ -476,6 +476,36 @@ describe('year-suffix disambiguation', () => {
   })
 })
 
+describe('the disambiguate condition', () => {
+  // disambiguate="true" is true for cites alike once names, given names and year suffixes are
+  // added, as citeproc-js renders it: MLA's short title for two works of one author's, the cites
+  // of a group whose titles are alike too. ⛔ It was false: "(Smith)" twice
+  it('renders it for cites alike, in MLA', async () => {
+    const mla = await compileStyle(readFileSync(join(fixturesDir, 'mla.csl'), 'utf-8'))
+    const book = (id, family, title) => ({ id, type: 'book', title, author: [{ family, given: 'Ann' }], issued: { 'date-parts': [[2020]] }, publisher: 'Press' })
+    const reg = createRegistry(mla)
+    reg.addItems([book('dc-1', 'Smith', 'Book One'), book('dc-2', 'Smith', 'Book Two'), book('dc-3', 'Doe', 'Other'),
+      book('dc-4', 'Roe', 'Same'), book('dc-5', 'Roe', 'Same')])
+    expect(reg.cite([{ id: 'dc-1' }, { id: 'dc-2' }, { id: 'dc-3' }]).text).toBe('(Smith, Book One; Smith, Book Two; Doe)')
+    expect(reg.cite([{ id: 'dc-4' }, { id: 'dc-5' }]).text).toBe('(Roe, Same; Roe, Same)')
+  })
+
+  // And for their entries in the bibliography, as citeproc-js renders them
+  it('renders it for their entries', async () => {
+    const style = await compileStyle(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Condition</title><id>condition</id></info>
+  <macro name="text"><group delimiter=", "><names variable="author"><name form="short"/></names><choose><if disambiguate="true"><text variable="title"/></if></choose></group></macro>
+  <citation><layout delimiter="; "><text macro="text"/></layout></citation>
+  <bibliography><layout><text macro="text"/></layout></bibliography>
+</style>`)
+    const book = (id, family, title) => ({ id, type: 'book', title, author: [{ family, given: 'Ann' }] })
+    const reg = createRegistry(style)
+    reg.addItems([book('de-1', 'Smith', 'Book One'), book('de-2', 'Smith', 'Book Two'), book('de-3', 'Brown', 'Book X')])
+    expect(reg.getBibliography().map((e) => e.text)).toEqual(['Smith, Book One', 'Smith, Book Two', 'Brown'])
+  })
+})
+
 describe('year suffix after the year', () => {
   // Springer Basic adds year suffixes and renders no year-suffix variable: CSL puts the suffix after
   // the first year a date renders, in the cite and in the entry. As citeproc-js prints them.

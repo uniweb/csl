@@ -238,6 +238,9 @@ export interface DisambiguationContext {
   etAlUseFirst?: number
   /** Override et-al-min count */
   etAlMin?: number
+  /** Render the style's disambiguate="true" as true: the cite renders like another once names,
+   *  given names and year suffixes are added */
+  disambiguate?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +268,9 @@ export interface StyleMeta {
   disambiguateAddNames?: boolean
   /** Whether the style uses givenname disambiguation */
   disambiguateAddGivenname?: boolean
+  /** Whether the style tests disambiguate="true", which the registry renders true for cites alike
+   *  once names, given names and year suffixes are added, and for their entries */
+  disambiguateCondition?: boolean
   /** Givenname disambiguation rule */
   givennameDisambiguationRule?: 'by-cite' | 'all-names' | 'all-names-with-initials' | 'primary-name' | 'primary-name-with-initials'
   /** Cite collapsing mode */

@@ -93,8 +93,10 @@ export function createRegistry(style, options = {}) {
   function ensureDisambiguated() {
     if (!disambigDirty) return
     disambigDirty = false
+    disambigState.clear()
     runDisambiguation()
     assignYearSuffixes()
+    applyConditionDisambig()
   }
 
   /**
@@ -368,9 +370,6 @@ export function createRegistry(style, options = {}) {
 
     const rule = style.meta?.givennameDisambiguationRule || 'by-cite'
 
-    // Clear previous state
-    disambigState.clear()
-
     // Render each item's citation to detect collisions
     const renderings = new Map()
     for (const id of itemOrder) {
@@ -574,6 +573,28 @@ export function createRegistry(style, options = {}) {
     }
   }
 
+  // ── The disambiguate condition ──────────────────────────────────────────
+
+  /**
+   * A style's disambiguate="true" is true for every cite that renders like another once the names,
+   * the given names and the year suffixes are added (CSL tries it last), and for its entry in the
+   * bibliography, as citeproc-js renders them: MLA's "(Smith, Book One 23)" and "(Smith, Book Two
+   * 45)" for two works of Jane Smith's, and the three of a group, two of them with one title.
+   * ⛔ It was false: "(Smith 23)" and "(Smith 45)"
+   */
+  function applyConditionDisambig() {
+    if (!style.meta?.disambiguateCondition || !style.citation) return
+    const rendered = new Map(itemOrder.filter((id) => itemsById.has(id)).map((id) => [id, renderCiteSingle(id)]))
+    for (const ids of groupByValue(rendered)) {
+      if (ids.length > 1) for (const id of ids) disambigState.set(id, { ...disambigState.get(id), disambiguate: true })
+    }
+  }
+
+  /** An entry's context: the disambiguate condition its cites have */
+  function entryCtx(item, ctx) {
+    return disambigState.get(String(item.id))?.disambiguate ? { ...ctx, _disambig: { disambiguate: true } } : ctx
+  }
+
   // ── Bibliography ────────────────────────────────────────────────────────
 
   /**
@@ -605,12 +626,12 @@ export function createRegistry(style, options = {}) {
     // An item the style renders nothing for has no entry, as in citeproc-js: Chicago's interview with
     // no archive or link, which CMOS cites in the text only. ⛔ It had an empty one, a blank line
     const sub = options.subsequentAuthorSubstitute ?? style.meta?.subsequentAuthorSubstitute ?? null
-    if (sub == null) return items.map(item => style.bibliography(item, ctx)).filter(entry => entry.text !== '')
+    if (sub == null) return items.map(item => style.bibliography(item, entryCtx(item, ctx))).filter(entry => entry.text !== '')
     const rule = style.meta?.subsequentAuthorSubstituteRule
     let prev = null
     return items.flatMap((item) => {
       const sas = { sub, rule, prev }
-      const entry = style.bibliography(item, { ...ctx, _sas: sas })
+      const entry = style.bibliography(item, { ...entryCtx(item, ctx), _sas: sas })
       if (entry.text === '') return []
       prev = sas.done ? { names: sas.names, etAl: sas.etAl } : null
       return [entry]
