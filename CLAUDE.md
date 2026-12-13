@@ -164,7 +164,7 @@ Parser → codegen → compiled APA output. Core helpers for names, dates, text-
 
 The CSL 1.0.2 specification defines ~50 XML elements. Key complexity areas:
 
-- **Names**: et-al truncation, particles (von, de la), sort-order, delimiter-precedes-last, initialize-with, substitute chains. The `<name>` element's affixes and formatting go on each name, as in citeproc-js ("Tradução: João Silva; Tradução: Maria Souza")
+- **Names**: et-al truncation, particles (von, de la), sort-order, delimiter-precedes-last, initialize-with, substitute chains. The `<name>` element's affixes and formatting go on each name, as in citeproc-js ("Tradução: João Silva; Tradução: Maria Souza"). A `<names>` with several variables renders each one's names and label, in order, apart by its delimiter or the inherited `names-delimiter`; two with the same names render once, in their common term when the locale has one and there is a label ("ed. & trans."), and the `<substitute>` runs when every variable is empty
 - **Dates**: localized vs non-localized forms, date-part formatting, ranges (split at the largest part that differs), seasons (the `season` field, or a month from 13 to 24), eras ("44 BC", "79 AD"). A date with no date-parts is read from its `raw` string, as citeproc-js reads one (core's `readDate`, which `formatDate`, `dateSortKey`, `is-uncertain-date` and the registry all use); one with no year is a literal
 - **Groups**: suppress a group that calls a variable when every variable it calls is empty (no dangling delimiters), through its macros, its `<choose>` branches and its groups. Decided as the style runs, as citeproc-js does: each group, and each macro, has a frame (`ctx._gf`) where a variable records whether it rendered and a term, a value or a label that it did. A group renders when a variable did, or when it has only terms; one that renders counts as a variable that did for the group around it. A `<choose>`'s branch children are the group's own parts, each apart by its delimiter, and so are those of a `<choose>` in a branch, at any depth.
 - **Conditionals**: type, variable, is-numeric, match modes (any/all/none)
@@ -273,7 +273,6 @@ Run all tests: `npx vitest run`.
 
 ### Known defects
 
-- A `<names>` element with several variables renders the first non-empty one only, not each of them.
 - The registry expands given names before it adds names, where CSL adds names first, and it expands a cite's names from the first, where CSL expands only the names that differ: the CSL test suite's disambiguate_ByCiteIncremental1 cites "(T. S. Baines, H. W. Lightfoot, O. Benedettini, et al., 2009)" for "(Baines, Lightfoot, Benedettini, et al., 2009)".
 - The CSL locale files for Portuguese, which the compiler carries unchanged, give `edition` no gender, so its ordinal is the neuter one: pt-BR prints "2º ed." for "2ª ed." (and has a feminine ordinal for 1 only), and pt-PT, whose ordinals are all gendered, prints none, "2 ed.".
 - An "and" term that ends in a space of its own still gets the delimiter's spaces: the CSL test suite's Hebrew "ו" + U+2008 PUNCTUATION SPACE (name_HebrewAnd) joins "תפוח" and "תפוז" as `תפוח ו<U+2008> תפוז`, where the suite expects `תפוחו<U+2008>תפוז`.

@@ -350,6 +350,8 @@ function parseNames(el) {
   const node = {
     type: 'names',
     variables: (attr(el, 'variable') || '').split(/\s+/).filter(Boolean),
+    // Between the name lists of its variables; else the inherited names-delimiter
+    delimiter: attr(el, 'delimiter'),
     ...parseFormatting(el),
     nameNode: null,
     etAlNode: null,

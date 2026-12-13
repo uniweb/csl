@@ -378,6 +378,55 @@ describe('name-parts', () => {
   })
 })
 
+describe('a <names> with several variables', () => {
+  const style = (names, attrs = '', locale = '') => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${attrs}>
+  <info><title>Names</title><id>names</id></info>${locale}
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout>${names}</layout></bibliography>
+</style>`
+  const ed = [{ family: 'Editor', given: 'Ed' }]
+  const tr = [{ family: 'Translator', given: 'Tom' }]
+  const render = async (s, items) => {
+    const st = await compileAndEval(s)
+    return items.map((item) => st.bibliography({ type: 'book', ...item }).text)
+  }
+
+  // Each variable renders its names and its label, in order, apart by the names' delimiter, as
+  // citeproc-js has them. ⛔ The first that had names rendered alone: "Edited by Ed Editor"
+  it('renders each variable\'s names, apart by the delimiter', async () => {
+    const names = '<names variable="editor translator" delimiter=". "><label form="verb" text-case="capitalize-first" suffix=" "/><name/></names>'
+    expect(await render(style(names), [{ editor: ed, translator: tr }, { translator: tr }, {}]))
+      .toEqual(['Edited by Ed Editor. Translated by Tom Translator', 'Translated by Tom Translator', ''])
+    // With no delimiter on the <names>, the inherited names-delimiter
+    const inherited = '<names variable="editor translator"><name/></names>'
+    expect(await render(style(inherited, ' names-delimiter=" + "'), [{ editor: ed, translator: tr }])).toEqual(['Ed Editor + Tom Translator'])
+  })
+
+  // Two variables with the same names render once with their common term, when the locale has one
+  // and there is a label; else each (CSL test suite: name_EditorTranslatorSameWithTerm,
+  // name_EditorTranslatorSameEmptyTerm)
+  it('renders the same names once, in the common term', async () => {
+    const names = '<names variable="editor translator" delimiter="; "><name/><label form="short" prefix=" (" suffix=")"/></names>'
+    expect(await render(style(names), [{ editor: ed, translator: [...ed] }, { editor: ed, translator: tr }]))
+      .toEqual(['Ed Editor (ed. & trans.)', 'Ed Editor (ed.); Tom Translator (trans.)'])
+    const empty = '<locale><terms><term name="editortranslator" form="short"></term></terms></locale>'
+    expect(await render(style(names, '', empty), [{ editor: ed, translator: [...ed] }])).toEqual(['Ed Editor (ed.); Ed Editor (trans.)'])
+  })
+
+  // Each list is cut by et-al on its own, a count adds them up, and the <substitute> runs only when
+  // every variable is empty (CSL test suite: name_AuthorCountWithMultipleVariables)
+  it('cuts each list on its own, counts them all, and substitutes for none', async () => {
+    const authors = [{ family: 'A', given: 'Al' }, { family: 'B', given: 'Bo' }]
+    const editors = [{ family: 'C', given: 'Cy' }, { family: 'D', given: 'Di' }, { family: 'E', given: 'Ev' }]
+    const names = '<names variable="author editor" delimiter="; "><name et-al-min="2" et-al-use-first="1"/><substitute><text value="NONE"/></substitute></names>'
+    expect(await render(style(names), [{ author: authors, editor: editors }, { editor: editors }, {}]))
+      .toEqual(['Al A et al.; Cy C et al.', 'Cy C et al.', 'NONE'])
+    const count = '<names variable="author editor"><name form="count"/></names>'
+    expect(await render(style(count), [{ author: authors, editor: editors }])).toEqual(['5'])
+  })
+})
+
 describe('name options a <name> inherits', () => {
   // A <name> element that leaves out delimiter, sort-separator or et-al-use-last takes its
   // section's or its style's (name-delimiter, sort-separator, et-al-use-last): APA's bibliography

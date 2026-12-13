@@ -36,6 +36,15 @@ function englishLayer() {
   return (english ||= loadEnglishLayer())
 }
 
+/**
+ * Whether en-US or one of the style's own <locale> elements defines a term, in any form: the term
+ * two name variables share ("editortranslator", the only one the CSL locales have)
+ */
+export function definesTerm(ast, name) {
+  const has = (terms) => Object.keys(terms || {}).some((k) => k === name || k.startsWith(name + ':'))
+  return has(englishLayer().terms) || (ast.localeOverrides || []).some((o) => has(o.layer?.terms))
+}
+
 /** A fresh record of the locale data a style's code can reach. */
 export function createReach() {
   return {

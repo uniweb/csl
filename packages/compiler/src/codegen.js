@@ -10,7 +10,7 @@
  * (./locale-codegen.js).
  */
 import { readQuotes } from '@citestyle/core'
-import { createReach, emitLocaleData, dateSpec } from './locale-codegen.js'
+import { createReach, emitLocaleData, dateSpec, definesTerm } from './locale-codegen.js'
 
 /**
  * Generate JavaScript module source from a CSL AST and the style's default locale.
@@ -92,6 +92,15 @@ export function generate(ast, locale, options = {}) {
   // The punctuation where elements meet, in an entry and a citation (PUNCTUATION)
   if (ctx.reach.punctuation) {
     body.push(PUNCTUATION)
+    body.push('')
+  }
+
+  // Whether two name lists are the same names, and the locale has their common term (see
+  // generateNamesElement)
+  if (ctx.sameNames) {
+    body.push(`function _same(a, b, L, key) {
+  return a?.length && a.length === b?.length && a.every((n, i) => ['family', 'given', 'literal', 'suffix', 'dropping-particle', 'non-dropping-particle'].every((p) => n[p] == b[i][p])) && getTerm(L, key)
+}`)
     body.push('')
   }
 
@@ -939,11 +948,16 @@ function generateLabelElement(node, ctx, indent) {
   const isLocator = variable === 'locator'
   const termName = variableToTermName(variable)
   const formSuffix = node.form && node.form !== 'long' ? ':' + node.form : ''
-  const termKey = isLocator
+  let termKey = isLocator
     ? `(item._locatorLabel || 'page') + ${JSON.stringify(formSuffix)}`
     : JSON.stringify(termName + formSuffix)
   if (isLocator) ctx.reach.locatorForms.add(node.form || 'long')
   else ctx.reach.keys.add(termName + formSuffix)
+  // A <names>'s two variables with the same names take their common term (generateNamesElement)
+  if (node._common) {
+    termKey = `(${node._common.when} ? ${JSON.stringify(node._common.term + formSuffix)} : ${termKey})`
+    ctx.reach.keys.add(node._common.term + formSuffix)
+  }
 
   const accessor = checkRead(variable, ctx)
   // Labels should produce empty string when their variable is empty
@@ -1111,52 +1125,88 @@ function generateNamesElement(node, ctx, indent) {
   // In a citation that groups its cites, the first names a cite renders are its names (CITE_NAMES)
   const own = ctx.citeNames?.has(node) ? ctx.freshVar('_o') : null
   if (own) lines.push(`${indent}const ${own} = _nnOpen(ctx)`)
-  // A variable a <substitute> can render is read once, where its branch tests it
-  const nv = node.variables.some((x) => ctx.subst.has(x)) ? ctx.freshVar('_nv') : null
-  if (nv) lines.push(`${indent}let ${nv}`)
-
-  // Try each variable in order (usually "author", or "author editor")
-  for (let i = 0; i < node.variables.length; i++) {
-    const variable = node.variables[i]
-    const isFirst = i === 0
-    let test
-    let accessor
-    if (ctx.subst.has(variable)) {
-      test = `(${nv} = _get(item, ctx, ${JSON.stringify(variable)})) && ${nv}.length`
-      accessor = nv
-    } else {
-      accessor = variableAccessor(variable)
-      test = `${accessor} && ${accessor}.length`
-    }
-
-    if (isFirst) {
-      lines.push(`${indent}if (${test}) {`)
-    } else {
-      lines.push(`${indent}else if (${test}) {`)
-    }
-
-    lines.push(`${indent}  ${v} = formatNames(${accessor}, _nameConfig(ctx, ${JSON.stringify(elementOpts)}))`)
+  // One variable's names, its label and its span, into v
+  const render = (variable, accessor, ind, common) => {
+    lines.push(`${ind}${v} = formatNames(${accessor}, _nameConfig(ctx, ${JSON.stringify(elementOpts)}))`)
 
     // The variable's label, with its own affixes, on the side of the name it sits on in the style:
     // after it ("Goodfellow & Bengio (Eds.)") or before it ("edited by Goodfellow and Bengio").
     // ⛔ It rendered only for a second variable onward, always after the names, with a space added.
     if (node.labelNode) {
-      const labelGen = generateLabelElement(
-        { ...node.labelNode, variable },
-        ctx, indent + '  '
-      )
+      const labelGen = generateLabelElement({ ...node.labelNode, variable, _common: common }, ctx, ind)
       if (labelGen.code) lines.push(labelGen.code)
       // A sort key has no label (CSL)
       const test = ctx.sorting ? `${v} && !ctx._sort` : v
       lines.push(node.labelBefore
-        ? `${indent}  if (${test}) ${v} = ${labelGen.expr} + ${v}`
-        : `${indent}  if (${test}) ${v} += ${labelGen.expr}`)
+        ? `${ind}if (${test}) ${v} = ${labelGen.expr} + ${v}`
+        : `${ind}if (${test}) ${v} += ${labelGen.expr}`)
     }
 
     // Semantic wrapping for this name variable
-    lines.push(`${indent}  if (${v}) ${v} = '\\uE020${variable}\\uE021' + ${v} + '\\uE022'`)
+    lines.push(`${ind}if (${v}) ${v} = '\\uE020${variable}\\uE021' + ${v} + '\\uE022'`)
+  }
 
-    lines.push(`${indent}}`)
+  // Several variables render each its names, in order, apart by the names' delimiter (else the
+  // inherited names-delimiter), and the <substitute> runs when they are all empty (CSL). Two with
+  // the same names render the first's, with a label, in their common term when the locale has one
+  // ("ed. & trans."), and a count is their names' count. ⛔ The first that had names rendered alone:
+  // a translator after an editor was dropped ("Edited by Ed Editor." for "Edited by Ed Editor.
+  // Translated by Tom Translator.")
+  const multi = node.variables.length > 1
+  const list = multi ? ctx.freshVar('_nl') : null
+  if (multi) {
+    lines.push(`${indent}const ${list} = []`)
+    const count = nameNode.form === 'count'
+    // A variable a <substitute> can render is read once (_get records it)
+    const accessors = node.variables.map((variable) => {
+      if (!ctx.subst.has(variable)) return variableAccessor(variable)
+      const a = ctx.freshVar('_nv')
+      lines.push(`${indent}const ${a} = _get(item, ctx, ${JSON.stringify(variable)})`)
+      return a
+    })
+    let common = null
+    const term = [...node.variables].sort().join('')
+    if (node.variables.length === 2 && node.labelNode && !count && definesTerm(ctx.ast, term)) {
+      const [a, b] = accessors
+      const form = node.labelNode.form && node.labelNode.form !== 'long' ? ':' + node.labelNode.form : ''
+      common = { when: ctx.freshVar('_m'), term }
+      ctx.sameNames = true
+      ctx.reach.keys.add(term + form)
+      lines.push(`${indent}const ${common.when} = _same(${a}, ${b}, ctx._L, ${JSON.stringify(term + form)})`)
+    }
+    node.variables.forEach((variable, i) => {
+      const acc = accessors[i]
+      lines.push(`${indent}if (${i && common ? `!${common.when} && ` : ''}${acc} && ${acc}.length) {`)
+      if (count) {
+        lines.push(`${indent}  ${list}.push(formatNames(${acc}, _nameConfig(ctx, ${JSON.stringify(elementOpts)})))`)
+      } else {
+        render(variable, acc, indent + '  ', i ? null : common)
+        lines.push(`${indent}  ${list}.push(${v})`)
+      }
+      lines.push(`${indent}}`)
+    })
+    const delimiter = node.delimiter != null ? JSON.stringify(node.delimiter) : "((ctx._secOpts || NAME_OPTS).namesDelimiter ?? '')"
+    lines.push(count
+      ? `${indent}${v} = ${list}.length ? String(${list}.reduce((s, x) => s + +x, 0)) : ''`
+      : `${indent}${v} = ${list}.filter(Boolean).join(${delimiter})`)
+  } else {
+    // A variable a <substitute> can render is read once, where its branch tests it
+    const nv = node.variables.some((x) => ctx.subst.has(x)) ? ctx.freshVar('_nv') : null
+    if (nv) lines.push(`${indent}let ${nv}`)
+    for (const variable of node.variables) {
+      let test
+      let accessor
+      if (ctx.subst.has(variable)) {
+        test = `(${nv} = _get(item, ctx, ${JSON.stringify(variable)})) && ${nv}.length`
+        accessor = nv
+      } else {
+        accessor = variableAccessor(variable)
+        test = `${accessor} && ${accessor}.length`
+      }
+      lines.push(`${indent}if (${test}) {`)
+      render(variable, accessor, indent + '  ', null)
+      lines.push(`${indent}}`)
+    }
   }
 
   // Substitute fallback chain, for names whose variables are all empty: the first child that renders
@@ -1166,7 +1216,7 @@ function generateNamesElement(node, ctx, indent) {
   if (node.substitute) {
     const id = ++ctx.substIds
     const done = ctx.freshVar('_s')
-    lines.push(node.variables.length ? `${indent}else {` : `${indent}{`)
+    lines.push(multi ? `${indent}if (!${list}.length) {` : node.variables.length ? `${indent}else {` : `${indent}{`)
     lines.push(`${indent}  let ${done} = false`)
     for (const sub of node.substitute.children) {
       const subGen = generateElement(sub, ctx, indent + '      ')
