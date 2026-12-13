@@ -161,13 +161,16 @@ For ordinals in another language, with the gender of the noun they count, see `f
 
 #### `pageRange(pages, format?, delimiter?)`
 
-Format the ranges in a page value. Each range of numbers gets `delimiter`, the locale's `page-range-delimiter` term (an en dash by default; French uses a non-breaking hyphen), whether or not there is a `format`, as citeproc-js does. A `format`, the style's `page-range-format`, shortens the second number of a range of plain numbers. Two numbers are a range when they have the same prefix, if any ("S12-S15"); a roman numeral counts as a number. A hyphen anywhere else stays, and an escaped one (`\-`) prints as a hyphen.
+Format the ranges in a page value. Each range of numbers gets `delimiter`, the locale's `page-range-delimiter` term (an en dash by default; French uses a non-breaking hyphen), whether or not there is a `format`, as citeproc-js does. A `format`, the style's `page-range-format`, writes the second number of a rising range of plain numbers in full ("321-8" is 321–328), then shortens it as CSL 1.0.2 defines the format (`expanded`, `minimal`, `minimal-two`, `chicago-15`, `chicago-16`; `chicago` is `chicago-15`), without its prefix, which `expanded` keeps. Chicago 15 differs from Chicago 16 only in writing a four-digit range whose last three digits change in full ("1496–1504" for "1496–504"). Two numbers are a range when they have the same prefix, if any ("S12-S15"); a roman numeral counts as a number. A hyphen anywhere else stays, and an escaped one (`\-`) prints as a hyphen.
 
 ```javascript
 import { pageRange } from '@citestyle/core'
 
 pageRange('321-328')             // "321–328"  (en dash, no format)
-pageRange('321-328', 'chicago')  // "321–28"   (Chicago-style abbreviation)
+pageRange('321-328', 'chicago-16')  // "321–28"   (Chicago: two digits from 110 to 199 of a hundred)
+pageRange('101-108', 'chicago-16')  // "101–8"    (the digits that change, from 101 to 109)
+pageRange('100-104', 'chicago-16')  // "100–104"  (in full from a multiple of 100)
+pageRange('321-8', 'expanded')      // "321–328"
 pageRange('321-328', 'minimal')  // "321–8"    (minimal abbreviation)
 pageRange('42-45, 50-52', 'minimal') // "42–5, 50–2"
 pageRange('1-3', undefined, '\u2011') // "1‑3"  (French)

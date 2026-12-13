@@ -272,7 +272,6 @@ Run all tests: `npx vitest run`.
 ### Known defects
 
 - A `<names>` element with several variables renders the first non-empty one only, not each of them.
-- `page-range-format` shortens ranges only partly as CSL defines it: "chicago-16", Chicago author-date's, is not implemented, so its ranges print in full ("321–328" for "321–28"); "chicago" prints "101–108" for "101–8"; "expanded" does not expand a shortened range ("110–5" for "110–115"); and a range with a prefix ("8n11564-8n1568") is not shortened at all (CSL test suite, page_Chicago, page_Chicago16, page_Expand, page_ChicagoWeird).
 - The registry expands given names before it adds names, where CSL adds names first, and it expands a cite's names from the first, where CSL expands only the names that differ: the CSL test suite's disambiguate_ByCiteIncremental1 cites "(T. S. Baines, H. W. Lightfoot, O. Benedettini, et al., 2009)" for "(Baines, Lightfoot, Benedettini, et al., 2009)".
 - The CSL locale files for Portuguese, which the compiler carries unchanged, give `edition` no gender, so its ordinal is the neuter one: pt-BR prints "2º ed." for "2ª ed." (and has a feminine ordinal for 1 only), and pt-PT, whose ordinals are all gendered, prints none, "2 ed.".
 - An "and" term that ends in a space of its own still gets the delimiter's spaces: the CSL test suite's Hebrew "ו" + U+2008 PUNCTUATION SPACE (name_HebrewAnd) joins "תפוח" and "תפוז" as `תפוח ו<U+2008> תפוז`, where the suite expects `תפוחו<U+2008>תפוז`.

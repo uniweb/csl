@@ -249,7 +249,7 @@ export { formatNames }       // Name formatting (et-al, sort-order, initialize, 
 export { formatDate }        // Date formatting (localized parts, ranges, seasons)
 export { titleCase, sentenceCase, capitalize } // Text-case transforms
 export { ordinal, longOrdinal, roman }         // Number formatting
-export { pageRange }         // Chicago/expanded/minimal page range algorithms
+export { pageRange }         // page-range-format: expanded, minimal, minimal-two, chicago-15, chicago-16
 export { escapeHtml }        // HTML entity escaping for safe output
 ```
 
@@ -441,7 +441,7 @@ These constructs compile to efficient JS and cover the vast majority of real-wor
 | **Locale terms** | `cs:term` (with form, plural) | Inlined string constants |
 | **Locale fallback** | Style → locale file → en-US | At format time, with CSL's precedence: the default locale (inlined as a pack) or a locale pack passed as `locale` |
 | **Inheritable name options** | Global → citation/bibliography → names | Resolved at compile time (flattened) |
-| **Page ranges** | `page-range-format` | Chicago/expanded/minimal algorithms |
+| **Page ranges** | `page-range-format` | expanded, minimal, minimal-two, chicago-15 (and "chicago"), chicago-16 |
 | **Year suffixes** | `disambiguate-add-year-suffix` | Registry feature (runtime): given to cites that render alike once their names are disambiguated, in the bibliography's order, its sort keys rendered without them, as citeproc-js renders them. A style that renders no `year-suffix` (nor `citation-label`) has it after the first year a date renders, in each cite and each entry (CSL 1.0.2) |
 | **Subsequent author substitute** | `subsequent-author-substitute` | Registry feature (bibliography rendering) |
 | **Dependent styles** | `cs:link rel="independent-parent"` | Resolve parent at compile time, compile the parent |

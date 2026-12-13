@@ -4,8 +4,20 @@
  * Each range of numbers in a value gets the locale's "page-range-delimiter" term (an en dash
  * unless the locale says otherwise), whether or not the style sets a page-range-format, as
  * citeproc-js and the CSL test suite have it: "42-45" -> "42–45", "1-3" -> "1‑3" in French. With a
- * page-range-format, its algorithm shortens the second number of a range of plain numbers
- * ("321-328" -> "321–28" minimal-two).
+ * page-range-format, the second number of a rising range is first written in full ("321-8" is
+ * 321–328), then shortened as the format says (CSL 1.0.2, "Appendix V: Page Range Formats"),
+ * without its prefix, which "expanded" keeps ("N110-N5" is N110–N115):
+ *
+ *   expanded      42–45, 321–328, 1496–1504, 2787–2816
+ *   minimal       42–5, 321–8, 1496–504, 2787–816
+ *   minimal-two   42–45, 321–28, 1496–504, 2787–816
+ *   chicago-16    3–10, 100–104, 101–8, 808–33, 321–28, 1496–500, 11564–615
+ *   chicago-15    as chicago-16, but a four-digit range whose last three digits change is written in
+ *                 full: 1496–1504, 2787–2816. "chicago" is chicago-15.
+ *
+ * ⛔ Chicago-15 and chicago-16 printed the range in full, "chicago" shortened 100–104 to "100–4"
+ * and 1496–1504 to "1496–504", and no format wrote a shortened second number in full ("110-5" was
+ * "110–5" expanded, "1536-538" "1536–538" minimal).
  *
  * A number may have a prefix ("S12", "8n11564") and lowercase letters after it ("12a"), or be a
  * roman numeral ("i-ix" -> "i–ix"). Two numbers are a range when their prefixes are the same
@@ -14,7 +26,7 @@
  * one in a run of them ("978-3-16"), and an escaped one ("3\-B") prints without its backslash.
  *
  * @param {string} pages - Raw page string (e.g., "321-328")
- * @param {string} [format] - 'chicago'|'expanded'|'minimal'|'minimal-two'
+ * @param {string} [format] - 'expanded'|'minimal'|'minimal-two'|'chicago-15'|'chicago-16'|'chicago'
  * @param {string} [delimiter='–'] - The locale's "page-range-delimiter" term
  * @returns {string} Formatted page range
  */
@@ -25,7 +37,7 @@ export function pageRange(pages, format, delimiter = '\u2013') {
       const first = r1 || p1 + n1
       const last = r2 || p2 + n2
       const range = r1 ? !!r2 : !r2 && p1 === p2
-      return before + (range ? formatRange(first, last, format, delimiter) : first + dash + last)
+      return before + (range ? formatRange(p1, n1, n2, format, delimiter) || first + delimiter + last : first + dash + last)
     })
     .replace(/\\-/g, '-')
 }
@@ -38,47 +50,39 @@ const NUMBER = '(?:(\\d*[A-Za-z]+0*)?(\\d+[a-z]*)|([ivxlcdm]+|[IVXLCDM]+))'
 // next to another hyphen, a backslash or a letter
 const RANGE = new RegExp(`(^|[^\\w\\\\-])${NUMBER}\\s*([-\u2013])\\s*${NUMBER}(?![\\w-])`, 'g')
 
-function formatRange(first, last, format, delimiter) {
-  if (format && /^\d+$/.test(first) && /^\d+$/.test(last)) {
-    if (format === 'minimal') return first + delimiter + minimalEnd(first, last, 1)
-    if (format === 'minimal-two') return first + delimiter + minimalEnd(first, last, 2)
-    if (format === 'chicago') return first + delimiter + chicagoEnd(first, last)
+/**
+ * A range of two numbers with the same prefix, as its page-range-format writes it; undefined for
+ * none, a format it does not know, a number that is not all digits, or a range that does not rise
+ */
+function formatRange(prefix, first, last, format, delimiter) {
+  if (!FORMATS.includes(format) || !/^\d+$/.test(first + last)) return
+  // The second number in full: "321-8" is 321–328
+  if (last.length < first.length) last = first.slice(0, first.length - last.length) + last
+  if (+last <= +first) return
+  if (format === 'expanded') return prefix + first + delimiter + prefix + last
+  let end
+  if (format === 'minimal' || format === 'minimal-two') {
+    end = changed(first, last, format === 'minimal' ? 1 : 2)
+  } else {
+    // Chicago: under 100, or from a multiple of 100, in full; from 101 to 109 of a hundred, the
+    // digits that change; from 110 to 199, two of them, or more as needed. Chicago 15 writes a
+    // four-digit range whose last three digits change in full.
+    const n = +first % 100
+    end = +first < 100 || !n ? last : changed(first, last, n < 10 ? 1 : 2)
+    if (format !== 'chicago-16' && first.length === 4 && end.length === 3) end = last
   }
-  return first + delimiter + last
+  return prefix + first + delimiter + end
 }
 
+const FORMATS = ['expanded', 'minimal', 'minimal-two', 'chicago', 'chicago-15', 'chicago-16']
+
 /**
- * Minimal format: remove shared leading digits, keep at least `minDigits` digits.
+ * The digits of `last` from the first that differs from `first`'s, at least `min` of them; all of
+ * them when the two numbers differ in length
  */
-function minimalEnd(first, last, minDigits) {
+function changed(first, last, min) {
+  if (first.length !== last.length) return last
   let i = 0
-  while (i < first.length && i < last.length - minDigits && first[i] === last[i]) {
-    i++
-  }
+  while (i < last.length - min && first[i] === last[i]) i++
   return last.slice(i)
-}
-
-/**
- * Chicago page range algorithm (16th ed. 9.64):
- * - 1-99: use all digits (3-10, 71-72, 96-117)
- * - 100+: if second number ≤ 109 (in its hundred), use changed part only (100-104 → 100-104)
- * - For x01-x09: use changed part only (1496-1504 → 1496–504)
- * - Otherwise: use at least 2 digits (321-328 → 321–28, 1087-1089 → 1087–89)
- */
-function chicagoEnd(first, last) {
-  const f = parseInt(first, 10)
-  const l = parseInt(last, 10)
-
-  // Less than 100: use all digits
-  if (f < 100) return last
-
-  // 100s: if both in same hundred and last ends in 00-09, use all digits
-  const fHundred = Math.floor(f / 100)
-  const lHundred = Math.floor(l / 100)
-  if (fHundred === lHundred && (l % 100) >= 0 && (l % 100) <= 9) {
-    return last
-  }
-
-  // Use at least 2 digits
-  return minimalEnd(first, last, 2)
 }

@@ -26,6 +26,35 @@ describe('pageRange', () => {
     expect(pageRange('100-104', 'chicago')).toBe('100\u2013104')
   })
 
+  // Chicago's two editions (CSL 1.0.2, Appendix V; the CSL test suite's page_Chicago and
+  // page_Chicago16). ⛔ chicago-15 and chicago-16 printed every range in full, and "chicago" printed
+  // "100–4" for 100–104 and "1496–504" for 1496–1504
+  it('shortens a range as Chicago 15 and Chicago 16 do', () => {
+    const both = { '3-10': '3–10', '100-104': '100–104', '1100-1123': '1100–1123', '101-108': '101–8', '1002-1006': '1002–6', '808-833': '808–33', '321-328': '321–28', '1087-1089': '1087–89', '415-532': '415–532', '11564-11615': '11564–615', '11153-12359': '11153–2359' }
+    for (const [pages, range] of Object.entries(both)) {
+      expect(pageRange(pages, 'chicago-16')).toBe(range)
+      expect(pageRange(pages, 'chicago-15')).toBe(range)
+    }
+    // A four-digit range whose last three digits change: in full in Chicago 15 ("chicago" too)
+    expect(pageRange('1496-1504', 'chicago-16')).toBe('1496–504')
+    expect(pageRange('1496-1504', 'chicago-15')).toBe('1496–1504')
+    expect(pageRange('2787-2816', 'chicago')).toBe('2787–2816')
+  })
+
+  // A shortened second number is written in full before a format shortens it, and loses its prefix
+  // unless the format is "expanded" (page_Expand, page_Minimal, page_ChicagoWeird). ⛔ "110–5",
+  // "1536–538", "8n11564–8n1568"
+  it('writes the second number in full first', () => {
+    expect(pageRange('110-5', 'expanded')).toBe('110–115')
+    expect(pageRange('N110 - N5', 'expanded')).toBe('N110–N115')
+    expect(pageRange('1536-538', 'minimal')).toBe('1536–8')
+    expect(pageRange('321-8', 'chicago-16')).toBe('321–28')
+    expect(pageRange('8n11564-8n1568', 'chicago')).toBe('8n11564–68')
+    // With no format the range is as written, and one that falls is too
+    expect(pageRange('110-5')).toBe('110–5')
+    expect(pageRange('23-22', 'minimal')).toBe('23–22')
+  })
+
   it('passes through non-numeric ranges', () => {
     expect(pageRange('xii-xiv', 'chicago')).toBe('xii\u2013xiv')
   })

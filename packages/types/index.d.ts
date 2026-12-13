@@ -614,8 +614,11 @@ export declare function longOrdinal(n: number, config?: Record<string, unknown>)
 /** Format a number as a Roman numeral */
 export declare function roman(n: number): string
 
-/** Format a page range according to CSL page-range-format, with the locale's page-range delimiter (default "–") */
-export declare function pageRange(pages: string, format?: string, delimiter?: string): string
+/**
+ * Format a value's page ranges: each gets the locale's page-range delimiter (default "–"), and a
+ * page-range-format writes a rising range's second number in full, then shortens it as CSL 1.0.2 says
+ */
+export declare function pageRange(pages: string, format?: 'expanded' | 'minimal' | 'minimal-two' | 'chicago' | 'chicago-15' | 'chicago-16' | (string & {}), delimiter?: string): string
 
 /** Escape HTML special characters */
 export declare function escapeHtml(str: string): string
