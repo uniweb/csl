@@ -40,12 +40,6 @@ export function createRegistry(style, options = {}) {
   /** @type {string[]} - Item IDs in insertion order */
   const itemOrder = []
 
-  /** @type {Map<string, number>} - citation-number assignments (1-based) */
-  const citationNumbers = new Map()
-
-  /** Next citation number to assign */
-  let nextCitNum = 1
-
   /** @type {Map<string, object>} - Per-item disambiguation state */
   const disambigState = new Map()
 
@@ -54,27 +48,19 @@ export function createRegistry(style, options = {}) {
 
   /**
    * Add items to the registry.
-   * Items are stored by ID and assigned citation numbers in insertion order.
+   * Items are stored by ID and numbered: each item's citation-number is its place in the
+   * bibliography (see numberItems). Adding an item with an ID already added updates it.
    *
    * @param {import('@citestyle/types').CslItem[]} items
    */
   function addItems(items) {
     for (const item of items) {
       const id = String(item.id)
-      if (!itemsById.has(id)) {
-        itemsById.set(id, item)
-        itemOrder.push(id)
-        citationNumbers.set(id, nextCitNum++)
-        // Set citation-number on the item for numeric styles
-        item['citation-number'] = citationNumbers.get(id)
-        disambigDirty = true
-      } else {
-        // Update existing item
-        itemsById.set(id, item)
-        item['citation-number'] = citationNumbers.get(id)
-        disambigDirty = true
-      }
+      if (!itemsById.has(id)) itemOrder.push(id)
+      itemsById.set(id, item)
     }
+    numberItems(style, itemOrder.map((id) => itemsById.get(id)), withLocale({}))
+    disambigDirty = true
   }
 
   /**
@@ -126,6 +112,10 @@ export function createRegistry(style, options = {}) {
       return { text: '', html: '' }
     }
 
+    // An item a cite gives that the registry does not have is added, before the cites are told apart
+    const added = cites.map((c) => c.item).filter((item) => item && !itemsById.has(String(item.id)))
+    if (added.length) addItems(added)
+
     ensureDisambiguated()
     ctx = withLocale(ctx)
 
@@ -133,11 +123,6 @@ export function createRegistry(style, options = {}) {
       const item = c.item || itemsById.get(String(c.id))
       if (!item) {
         return { item: { id: c.id, type: 'article', title: '[missing]' } }
-      }
-
-      // Ensure citation-number is set
-      if (!citationNumbers.has(String(item.id))) {
-        addItems([item])
       }
 
       const citeObj = { item }
@@ -602,6 +587,33 @@ export function createRegistry(style, options = {}) {
 }
 
 // ── Helper functions ──────────────────────────────────────────────────────
+
+/**
+ * Number items as CSL does: an item's citation-number is its place in the bibliography ("index
+ * (starting at 1) of the cited reference in the bibliography", CSL 1.0.2), as citeproc-js numbers
+ * it. The bibliography's sort orders the items, its citation-number key by the order they came in;
+ * one sorted by citation-number descending lists the last first, each with the number it came in
+ * with (citeproc-js's citation_number_map). A style whose bibliography is not sorted numbers them
+ * in the order they came in.
+ * ⛔ They were numbered in the order they came in, whatever the sort: ACM SIG Proceedings, whose
+ * bibliography is by author, listed "[3] Brown", "[2] Jones", "[1] Smith"
+ *
+ * Sets each item's citation-number; returns the items in the bibliography's order.
+ *
+ * @param {import('@citestyle/types').CompiledStyle} style
+ * @param {import('@citestyle/types').CslItem[]} items - in the order they came in
+ * @param {object} ctx - the sort's format context (its locale)
+ * @returns {import('@citestyle/types').CslItem[]}
+ */
+export function numberItems(style, items, ctx) {
+  items.forEach((item, i) => { item['citation-number'] = i + 1 })
+  if (!style.bibliographySort || items.length < 2) return [...items]
+  const sorted = [...items].sort((a, b) => style.bibliographySort(a, b, ctx))
+  // Two items alike but for their numbers: the sort's citation-number key, if it has one, decides
+  const descending = style.bibliographySort({ type: 'book', 'citation-number': 1 }, { type: 'book', 'citation-number': 2 }, ctx) > 0
+  sorted.forEach((item, i) => { item['citation-number'] = descending ? sorted.length - i : i + 1 })
+  return sorted
+}
 
 /**
  * Strip the author from a formatted citation result.

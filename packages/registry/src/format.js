@@ -9,6 +9,8 @@
  * `@citestyle/locales` — formats in that pack's language.
  */
 
+import { numberItems } from './registry.js'
+
 /**
  * Format a single bibliography entry.
  *
@@ -41,13 +43,9 @@ export function formatAll(style, items, ctx = {}) {
   if (!style?.bibliography) {
     throw new Error('formatAll() requires a compiled style with a bibliography() function')
   }
-  let sorted = [...items]
-  if (style.bibliographySort) {
-    // The sort keys render in the same locale as the entries
-    sorted.sort((a, b) => style.bibliographySort(a, b, ctx))
-  }
-  // Assign citation numbers (shallow-clone to avoid mutating user's items)
-  sorted = sorted.map((item, i) => ({ ...item, 'citation-number': i + 1 }))
+  // Sorted and numbered as a registry sorts and numbers them (its sort keys in the same locale as the
+  // entries), shallow-cloned to leave the caller's items as they are
+  const sorted = numberItems(style, items.map((item) => ({ ...item })), ctx)
   // An item the style renders nothing for has no entry, as in a registry's bibliography
   return sorted.map(item => style.bibliography(item, ctx)).filter(entry => entry.text !== '')
 }

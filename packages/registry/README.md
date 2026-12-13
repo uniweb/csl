@@ -119,7 +119,7 @@ registry.cite([{ id: 'smith2024' }], { locale: null })  // in the style's defaul
 
 ### `registry.addItems(items)`
 
-Add CSL-JSON items. Items are stored by `id` and assigned citation numbers in insertion order. Adding an item with a duplicate ID updates the existing entry.
+Add CSL-JSON items. Items are stored by `id` and numbered: an item's `citation-number` is its place in the bibliography, as CSL defines it and citeproc-js numbers it. A style whose bibliography is sorted by author numbers the items in that order; one with no sort, or sorted by citation number, numbers them in the order they were added (a descending sort lists the last first, each with its number). Adding an item with a duplicate ID updates the existing entry.
 
 ### `registry.getItem(id)`
 
@@ -175,7 +175,7 @@ Format a single citation cluster without a registry. Each cite must include an `
 
 ## What the registry handles automatically
 
-- **Citation numbering** — Numeric styles (IEEE, Vancouver) get auto-assigned `[1]`, `[2]`, etc. in insertion order
+- **Citation numbering** — Numeric styles get `[1]`, `[2]`, etc.: in the order the items were added (IEEE, Vancouver), or in the bibliography's order where it is sorted by author (ACM SIG Proceedings)
 - **Bibliography sorting** — Uses the style's compiled sort comparator (alphabetical for APA, insertion-order for IEEE, etc.)
 - **Citation sorting** — Orders a citation's cites by the style's citation `<sort>`, before collapsing them
 - **Year-suffix disambiguation** — When two cites render alike, once their names are disambiguated, the registry assigns suffixes: Smith (2024a), Smith (2024b), in the bibliography's order (CSL); after "z" come "aa", "ab"

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { createRegistry } from '../src/registry.js'
+import { formatAll } from '../src/format.js'
 import { compile } from '../../compiler/src/compile.js'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -75,12 +76,13 @@ describe('Registry with APA style', () => {
     style = await compileStyle(csl)
   })
 
+  // An item's citation number is its place in the bibliography (CSL), which APA sorts by author
   it('adds items and assigns citation numbers', () => {
     const reg = createRegistry(style)
     reg.addItems([smith2024, jones2023])
     expect(reg.size).toBe(2)
-    expect(smith2024['citation-number']).toBe(1)
-    expect(jones2023['citation-number']).toBe(2)
+    expect(jones2023['citation-number']).toBe(1)
+    expect(smith2024['citation-number']).toBe(2)
   })
 
   it('getItem retrieves by ID', () => {
@@ -183,7 +185,7 @@ describe('Registry with IEEE style (numeric)', () => {
   it('assigns stable citation numbers', () => {
     const reg = createRegistry(style)
     reg.addItems([smith2024, jones2023])
-    // Citation numbers should be based on insertion order
+    // IEEE's bibliography is not sorted: its numbers are in the order the items were added
     expect(smith2024['citation-number']).toBe(1)
     expect(jones2023['citation-number']).toBe(2)
   })
@@ -522,6 +524,56 @@ describe('year suffix after the year', () => {
       'Smith J (2020a) Second thoughts. Basic Books, New York',
       'Smith J (2020b) After the fact. Basic Books, New York',
     ])
+  })
+})
+
+// An item's citation-number is its place in the bibliography (CSL 1.0.2), as citeproc-js numbers it
+describe('citation numbers, as CSL has them', () => {
+  const numeric = (sort) => compileStyle(`<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"><info><id/><title/><updated>2009-08-10T04:49:00+09:00</updated></info>
+<citation><layout prefix="[" suffix="]" delimiter=","><text variable="citation-number"/></layout></citation>
+<bibliography>${sort}<layout><text variable="citation-number" suffix=". "/><names variable="author"><name/></names></layout></bibliography></style>`)
+  const items = () => ['Smith', 'Jones', 'Brown'].map((family) => ({ id: family, type: 'book', author: [{ family, given: 'A' }] }))
+  const entries = (list) => list.map((entry) => entry.text)
+
+  // ⛔ They were numbered in the order they came in: "3. A Brown", "2. A Jones", "1. A Smith", and
+  // Smith cited as [1]
+  it('numbers them in the order of a bibliography sorted by author', async () => {
+    const reg = createRegistry(await numeric('<sort><key variable="author"/></sort>'))
+    reg.addItems(items())
+    expect(entries(reg.getBibliography())).toEqual(['1. A Brown', '2. A Jones', '3. A Smith'])
+    expect(reg.cite([{ id: 'Smith' }, { id: 'Jones' }]).text).toBe('[3,2]')
+  })
+
+  it('numbers them in the order they came in, with no sort or sorted by citation-number', async () => {
+    for (const sort of ['', '<sort><key variable="citation-number"/></sort>']) {
+      const reg = createRegistry(await numeric(sort))
+      reg.addItems(items())
+      expect(entries(reg.getBibliography())).toEqual(['1. A Smith', '2. A Jones', '3. A Brown'])
+    }
+  })
+
+  // As citeproc-js lists them: the last first, each with the number it came in with
+  it('lists them last first, sorted by citation-number descending', async () => {
+    const reg = createRegistry(await numeric('<sort><key variable="citation-number" sort="descending"/></sort>'))
+    reg.addItems(items())
+    expect(entries(reg.getBibliography())).toEqual(['3. A Brown', '2. A Jones', '1. A Smith'])
+    expect(reg.cite([{ id: 'Smith' }]).text).toBe('[1]')
+  })
+
+  // ⛔ formatAll listed them last first sorted by citation-number descending, numbered 1, 2, 3
+  it('formatAll numbers them as a registry does', async () => {
+    expect(entries(formatAll(await numeric('<sort><key variable="author"/></sort>'), items())))
+      .toEqual(['1. A Brown', '2. A Jones', '3. A Smith'])
+    expect(entries(formatAll(await numeric('<sort><key variable="citation-number" sort="descending"/></sort>'), items())))
+      .toEqual(['3. A Brown', '2. A Jones', '1. A Smith'])
+  })
+
+  // An item a cite gives is added before the cites are told apart and numbered
+  it('numbers an item a cite gives with the others', async () => {
+    const reg = createRegistry(await numeric('<sort><key variable="author"/></sort>'))
+    reg.addItems(items().slice(0, 2))
+    expect(reg.cite([{ id: 'Adams', item: { id: 'Adams', type: 'book', author: [{ family: 'Adams', given: 'A' }] } }]).text).toBe('[1]')
+    expect(entries(reg.getBibliography())).toEqual(['1. A Adams', '2. A Jones', '3. A Smith'])
   })
 })
 
