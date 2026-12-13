@@ -106,7 +106,10 @@ export function readQuotes(str) {
     while (c !== "'" && open.length && open.at(-1)[0] !== kind) apostrophe(open.pop())
     if (open.at(-1)?.[0] === kind) {
       out[open.pop()[1]] = '\uE00E'
-      out[i] = '\uE00F'
+      // A period or a comma after it in the same text stays where it is written (U+E010): the
+      // locale's punctuation-in-quote moves only one that comes after the text, as citeproc-js
+      // moves it where elements meet. ⛔ A title's "On “being”, and time" printed "“being,” and"
+      out[i] = /^[.,]/.test(out[at[k + 1]] || '') ? '\uE00F\uE010' : '\uE00F'
     } else apostrophe([kind, i])
   })
   open.forEach(apostrophe)

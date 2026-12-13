@@ -909,7 +909,7 @@ function generateTextElement(node, ctx, indent) {
   } else if (node.value) {
     // Its quotations are the locale's, as a value's are (readQuotes): \`<text value="'friend'"/>\` is
     // “friend” in en-US, set by depth in a quoted macro. ⛔ They were as written: 'friend'
-    const value = JSON.stringify(readQuotes(node.value)).replace(/[\uE00E\uE00F]/g, (q) => '\\u' + q.charCodeAt(0).toString(16))
+    const value = JSON.stringify(readQuotes(node.value)).replace(/[\uE00E-\uE010]/g, (q) => '\\u' + q.charCodeAt(0).toString(16))
     valueExpr = `_term(ctx, ${value})`
   } else {
     return { code: '', expr: "''" }

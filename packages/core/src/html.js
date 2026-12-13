@@ -32,6 +32,8 @@ export function escapeHtml(str) {
  *   U+E00C/E00D = no decoration start/end (a value's <span class="nodecor">)
  *   U+E00E/E00F = quotation start/end (readQuotes, quotes="true"): a compiled style sets them in
  *                 its locale's quotes by depth; here they are English double quotes
+ *   U+E010      = after a quotation's end, a period or a comma that follows it in the same text,
+ *                 which punctuation-in-quote leaves where it is (readQuotes); it prints nothing
  *
  * Semantic span tokens (U+E020-E022):
  *   U+E020 = semantic span start (followed by class name until U+E021)
@@ -42,10 +44,10 @@ export function escapeHtml(str) {
  *   → stripFormatting: "My Book Title"
  *   → toHtml: '<span class="csl-title">My Book Title</span>'
  */
-const FMT_REGEX = /[\uE000-\uE00F]/g
+const FMT_REGEX = /[\uE000-\uE010]/g
 /** Each formatting token's HTML, from U+E000 */
 const FMT_HTML = ['<i>', '</i>', '<b>', '</b>', '<span class="csl-sc">', '</span>', '<span class="csl-ul">', '</span>',
-  '<sup>', '</sup>', '<sub>', '</sub>', '<span class="csl-nodecor">', '</span>', '\u201c', '\u201d']
+  '<sup>', '</sup>', '<sub>', '</sub>', '<span class="csl-nodecor">', '</span>', '\u201c', '\u201d', '']
 const SEM_OPEN_REGEX = /\uE020[^\uE021]*\uE021/g
 const SEM_CLOSE = /\uE022/g
 

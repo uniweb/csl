@@ -874,6 +874,25 @@ describe('punctuation where elements meet', () => {
     expect(entry.html).toBe('<div class="csl-entry"><span class="csl-title">“Deep Learning.”</span></div>')
   })
 
+  // Only where elements meet, as citeproc-js moves them: a period or a comma after a quotation in a
+  // title's own text, or in a cite's prefix or suffix, stays where it is written; one after a
+  // title that ends in a quotation moves inside it. ⛔ "On “being,” and time", "“quote,” Hello Thing"
+  it('leaves a period or a comma after a quotation in one text where it is written', async () => {
+    const apa = await compileAndEval(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))
+    const article = (title) => ({ type: 'article-journal', title, author: [{ family: 'Smith', given: 'John' }], issued: { 'date-parts': [[2020]] }, 'container-title': 'Journal' })
+    expect(apa.bibliography(article('On "being", and time')).text).toBe('Smith, J. (2020). On “being”, and time. Journal.')
+    expect(apa.bibliography(article('A "quoted". Then more')).text).toBe('Smith, J. (2020). A “quoted”. Then more. Journal.')
+    expect(apa.bibliography(article('The "end"')).text).toBe('Smith, J. (2020). The “end.” Journal.')
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0">
+  <info><title>Affixes</title><id>affixes</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+</style>`)
+    const item = { type: 'book', title: 'Hello Thing' }
+    expect(s.citation([{ item, prefix: "'quote', " }]).text).toBe('“quote”, Hello Thing')
+    expect(s.citation([{ item, suffix: ', "Hello there".' }]).text).toBe('Hello Thing, “Hello there”.')
+  })
+
   // Every period after a period, a question mark or an exclamation mark where elements meet is
   // dropped, as citeproc-js merges them: the Lancet's page, its suffix "." in a group of suffix "."
   // in a layout of suffix "."; a title that ends in "?" or "Inc.", its suffix "." A value's

@@ -98,4 +98,18 @@ describe('readQuotes', () => {
     expect(stripFormatting(readQuotes('A "quoted" phrase'))).toBe('A “quoted” phrase')
     expect(toHtml(readQuotes('A "quoted" phrase'))).toBe('A “quoted” phrase')
   })
+
+  // A period or a comma that follows a quotation in the same text stays where it is written: a
+  // marker (U+E010) keeps the locale's punctuation-in-quote from moving it inside, and prints
+  // nothing. ⛔ A title's "On “being,” and time"
+  it('marks a period or a comma after a quotation in the same text, which prints nothing', () => {
+    expect(readQuotes('On "being", and time')).toBe(`On ${Q[0]}being${Q[1]}\uE010, and time`)
+    expect(readQuotes('A "quoted". Then')).toBe(`A ${Q[0]}quoted${Q[1]}\uE010. Then`)
+    expect(readQuotes(readMarkup('<i>"so"</i>, then'))).toBe(`${I[0]}${Q[0]}so${Q[1]}\uE010${I[1]}, then`)
+    // A quotation the text ends with, or one with no period or comma after it
+    expect(readQuotes('The "end"')).toBe(`The ${Q[0]}end${Q[1]}`)
+    expect(readQuotes('The "end" here')).toBe(`The ${Q[0]}end${Q[1]} here`)
+    expect(stripFormatting(readQuotes('On "being", and time'))).toBe('On “being”, and time')
+    expect(toHtml(readQuotes('On "being", and time'))).toBe('On “being”, and time')
+  })
 })
