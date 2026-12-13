@@ -918,6 +918,25 @@ describe('quotations', () => {
   })
 })
 
+describe('is-numeric', () => {
+  // As CSL 1.0.2 has it: numbers alone, each with letters before or after it, apart by a comma, a
+  // hyphen, an ampersand or a slash, with or without spaces. ⛔ Whatever began with a digit:
+  // "2nd edition" was numeric, "D2" was not, and MLA's patent "US1234567" lost its "no." label
+  it('takes numbers with prefixes and suffixes, and not a number with a word', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Numeric</title><id>numeric</id></info>
+  <citation><layout><choose><if is-numeric="number"><text value="yes"/></if><else><text value="no"/></else></choose></layout></citation>
+</style>`)
+    const numeric = (number) => s.citation([{ item: { type: 'book', number } }]).text
+    for (const n of ['2', '2nd', 'D2', '2b', 'L2d', 'US1234567', 'S1-S10', '2, 3', '2,3', '2-4', '2–4', '2 & 4', '1/2', 12]) expect(numeric(n), n).toBe('yes')
+    for (const n of ['second', '2nd edition', '42 suppl', '10.1', 'ISO 9001', 'vol. 2', 'n/a', 'via']) expect(numeric(n), n).toBe('no')
+    const mla = await compileAndEval(readFileSync(join(fixturesDir, 'mla.csl'), 'utf-8'))
+    const patent = { type: 'patent', title: 'A better mousetrap', author: [{ family: 'Inventor', given: 'Ivy' }], number: 'US1234567', issued: { 'date-parts': [[1999, 2, 28]] } }
+    expect(mla.bibliography(patent).text).toBe('Inventor, Ivy. A Better Mousetrap. no. US1234567, 28 Feb. 1999.')
+  })
+})
+
 describe('a cite\'s position', () => {
   // A cite is the first of its item unless the caller says otherwise (ctx.position), as no cite is
   // cited before it, and a position test is false in the bibliography (CSL). ⛔ No cite had a

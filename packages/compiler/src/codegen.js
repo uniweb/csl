@@ -95,6 +95,18 @@ export function generate(ast, locale, options = {}) {
     body.push('')
   }
 
+  // is-numeric, as CSL 1.0.2 has it: numbers alone, each with letters before or after it ("D2",
+  // "2b", "L2d", "US1234567"), apart by a comma, a hyphen, an ampersand or a slash, with or without
+  // spaces ("2, 3", "2-4", "2 & 4", "1/2"). Not a number with a word ("2nd edition", "42 suppl") or
+  // a decimal ("10.1"). ⛔ Whatever began with a digit: "2nd edition" was numeric, "D2" was not, and
+  // MLA's patent "US1234567" lost its "no." label
+  if (ctx.numeric) {
+    body.push(`function _num(v) {
+  return /^\\s*[a-z]*\\d+[a-z]*(?:\\s*[,&/\\u2013-]\\s*[a-z]*\\d+[a-z]*)*\\s*$/i.test(v)
+}`)
+    body.push('')
+  }
+
   // Whether two name lists are the same names, and the locale has their common term (see
   // generateNamesElement)
   if (ctx.sameNames) {
@@ -1081,9 +1093,10 @@ function generateConditionTest(cond, ctx) {
         allChecks.push(`(${acc} != null && ${acc} !== '')`)
       }
     } else if (t.test === 'is-numeric') {
+      ctx.numeric = true
       for (const v of t.values) {
         const acc = variableAccessor(v)
-        allChecks.push(`(${acc} != null && /^\\s*\\d/.test(String(${acc})))`)
+        allChecks.push(`(${acc} != null && _num(${acc}))`)
       }
     } else if (t.test === 'disambiguate') {
       allChecks.push('ctx.disambiguate')
