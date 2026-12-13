@@ -134,8 +134,10 @@ Format a citation cluster, in `ctx.locale` if given, else the registry's locale.
 | `item` | CslItem | Pre-resolved item (bypasses lookup) |
 | `locator` | string | Locator value (page number, chapter, etc.) |
 | `label` | string | Locator label: `'page'`, `'chapter'`, `'section'`, etc. |
-| `prefix` | string | Text inserted before the citation |
-| `suffix` | string | Text appended after the citation |
+| `prefix` | string | Text before the cite, inside the citation's brackets: `See` gives `(See Smith, 2020)`. Its markup and quotes are read as a value's (`<i>See</i>`); a space follows one that ends in a word or punctuation |
+| `suffix` | string | Text after the cite: `for details` gives `(Smith, 2020 for details)`, with a space before one that starts with a word or a bracket |
+
+A prefix that starts with a comma, a period or a semicolon takes the place of the delimiter before its cite, in the order the citation prints them (`Book A, cited in Book B` for the prefix `, cited in ` on the second), and after a suffix that ends in one the delimiter is only its space. A numeric citation does not collapse a cite with affixes into a range.
 
 The cites print in the order the style's citation `<sort>` gives, when it has one (APA's, by author and date: `(Adams, 2019; Smith, 2020, 2021)`), and in the order given where its keys do not tell them apart.
 

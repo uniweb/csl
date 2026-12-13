@@ -536,6 +536,16 @@ describe('cite collapsing (citation-number)', () => {
     const cit = reg.cite([{ id: 's1' }])
     expect(cit.text).toBe('[1]')
   })
+
+  // A cite with a prefix or a suffix of its own is no number in a range, as one with a locator is
+  // not. ⛔ Its affixes were not rendered
+  it('does not collapse a cite with affixes, and renders them', () => {
+    const items = ['x1', 'x2', 'x3'].map((id, i) => ({ id, type: 'article-journal', title: id, author: [{ family: id }], issued: { 'date-parts': [[2020 + i]] } }))
+    const reg = createRegistry(style)
+    reg.addItems(items)
+    expect(reg.cite([{ id: 'x1' }, { id: 'x2', suffix: 'for details' }, { id: 'x3' }]).text).toBe('[1,2 for details,3]')
+    expect(reg.cite([{ id: 'x1', prefix: 'see' }, { id: 'x2' }, { id: 'x3' }]).text).toBe('[see 1,2,3]')
+  })
 })
 
 // ── Name disambiguation ────────────────────────────────────────────────────

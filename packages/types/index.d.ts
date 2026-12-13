@@ -622,6 +622,16 @@ export declare function readMarkup(value: string | number | null | undefined): s
  */
 export declare function readQuotes(str: string): string
 
+/**
+ * A citation's cites, each in its own affixes, apart by the delimiter before each, as a compiled
+ * style joins them: a cite's `prefix` and `suffix`, read as a value's markup and quotes are, with a
+ * space after a prefix that ends in a word ("See Smith 2000") and before a suffix that starts with
+ * one; the delimiter before a cite its `_delim`, else the given one, only its space after a suffix
+ * that ends in a period, a comma or a semicolon, and none before a prefix that starts with one ("Book
+ * A, cited in Book B"). A cite that renders nothing is left out.
+ */
+export declare function joinCites(rendered: string[], cites: Array<{ prefix?: string; suffix?: string; _delim?: string }>, delimiter: string): string
+
 /** Format a number as an ordinal (1st, 2nd, etc.) */
 export declare function ordinal(n: number, config?: { locale?: string; gender?: string; form?: string }): string
 

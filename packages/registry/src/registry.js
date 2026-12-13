@@ -192,7 +192,8 @@ export function createRegistry(style, options = {}) {
     )
 
     const numbers = sorted.map(c => c.item['citation-number'] || 0)
-    const hasLocators = sorted.some(c => c.locator != null)
+    // A cite with a locator or affixes of its own is not a number in a range: "[1, 2 p. 5, 3]"
+    const hasLocators = sorted.some(c => c.locator != null || c.prefix || c.suffix)
 
     if (hasLocators) {
       return style.citation(sorted, ctx)

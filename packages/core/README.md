@@ -265,6 +265,18 @@ stripFormatting(readQuotes(`A "quoted" phrase and don't`)) // 'A “quoted” ph
 
 It reads each pair of straight quotes (`"…"`, `'…'`) that opens at the start or after a space or a bracket, and each pair of curly double quotes (`“…”`). A straight apostrophe, between two letters or one that closes nothing, is a curly one (`don’t`, `the students’ books`, `the ’90s`). A straight double quote without its pair (`a 5" screen`) and curly single quotes stay as written. Where no style sets them, `toHtml` and `stripFormatting` print the tokens as `“` and `”`.
 
+#### `joinCites(rendered, cites, delimiter)`
+
+A citation's cites, each in its own affixes, apart by the delimiter before each, as a compiled style joins them. A cite's `prefix` and `suffix` (CSL-JSON's citation-item affixes) go around what it renders, read through `readMarkup` and `readQuotes`; as citeproc-js spaces them, a prefix that ends in a word, a number or punctuation is followed by a space, and a suffix that starts with a word or a bracket follows one. The delimiter before a cite is its `_delim` (the registry's plan for a citation that groups its cites), else `delimiter`: after a suffix that ends in a period, a comma or a semicolon only its space, and before a prefix that starts with one, none. A cite that renders nothing is left out.
+
+```javascript
+import { joinCites, stripFormatting } from '@citestyle/core'
+
+joinCites(['Smith 2000', 'Doe 2001'], [{ prefix: '<i>See</i>' }, { suffix: 'for details' }], '; ')
+// → '\uE000See\uE001 Smith 2000; Doe 2001 for details' (HTML: <i>See</i> Smith 2000; Doe 2001 for details)
+joinCites(['Book A', 'Book B'], [{}, { prefix: ', cited in ' }], '; ') // → 'Book A, cited in Book B'
+```
+
 #### `escapeHtml(str)`
 
 Escape `&`, `<`, `>`, `"`, `'` for safe HTML interpolation. Used internally by compiled styles for all variable output.

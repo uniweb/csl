@@ -227,10 +227,12 @@ export function subsequentAuthor(sas, rendered, etAl = false) {
   return typeof rendered === 'string' && Array.isArray(out) ? out[0] : out
 }
 
-// A family name with a letter of a script that writes the given name first (Latin, Greek,
-// Cyrillic, Hebrew, Arabic, Thai) follows the given name; one with none (Chinese, Japanese,
-// Korean) comes before it
-const GIVEN_FIRST = /[0-9A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u052F\u0590-\u05FF\u0600-\u06FF\u0E01-\u0E5B\u1E00-\u1FFF]/
+// The letters of the scripts that write the given name first and put spaces between words: Latin,
+// Greek, Cyrillic, Hebrew, Arabic, Thai (not Chinese, Japanese or Korean)
+export const LETTERS = 'A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u052F\u0590-\u05FF\u0600-\u06FF\u0E01-\u0E5B\u1E00-\u1FFF'
+
+// A family name with a letter of one of them follows the given name; one with none comes before it
+const GIVEN_FIRST = new RegExp(`[0-9${LETTERS}]`)
 
 /**
  * Format a single name, its parts in the order CSL gives them ("Name-part Order"):

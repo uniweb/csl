@@ -10,6 +10,7 @@ export {
   stripNocaseSpans,
   readMarkup,
   readQuotes,
+  joinCites,
   ordinal,
   longOrdinal,
   roman,
