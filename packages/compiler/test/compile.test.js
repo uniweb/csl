@@ -702,6 +702,26 @@ describe('punctuation where elements meet', () => {
     const unsigned = { type: 'article-newspaper', title: 'An unsigned report', 'container-title': 'The Times', issued: { 'date-parts': [[2021]] } }
     expect(apa.citation([{ item: unsigned }]).text).toBe('(“An Unsigned Report,” 2021)')
   })
+
+  // The periods and commas after a closing quote all move inside it, a mark twice in a row once,
+  // as citeproc-js prints them: Frontiers' chapter title, its suffix "," in a group of delimiter
+  // ", ", and APSA's quoted title, its suffix "." before the entry's ".". ⛔ "“Deep Learning,”, in
+  // Book" and "“Deep Learning.”."
+  it('moves every period and comma after a closing quote inside it, each once', async () => {
+    const quoted = (suffix, delimiter, layoutSuffix) => compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Quotes</title><id>quotes</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout suffix="${layoutSuffix}"><group delimiter="${delimiter}">
+    <text variable="title" quotes="true" suffix="${suffix}"/><text variable="container-title"/>
+  </group></layout></bibliography>
+</style>`)
+    const chapter = { type: 'chapter', title: 'Deep Learning', 'container-title': 'in Book' }
+    expect((await quoted(',', ', ', '')).bibliography(chapter).text).toBe('“Deep Learning,” in Book')
+    const entry = (await quoted('.', ' ', '.')).bibliography({ type: 'chapter', title: 'Deep Learning' })
+    expect(entry.text).toBe('“Deep Learning.”')
+    expect(entry.html).toBe('<div class="csl-entry"><span class="csl-title">“Deep Learning.”</span></div>')
+  })
 })
 
 describe('cite grouping', () => {

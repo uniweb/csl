@@ -378,11 +378,14 @@ const PUNCTUATION = `function _normalizePunctuation(str, L) {
   // its open, which carries the span's class (U+E020 class U+E021); F, any run of them
   const T = '[\\uE000-\\uE00D\\uE022]|\\uE020[^\\uE021]*\\uE021'
   const F = '(?:' + T + ')*'
-  // The locale's punctuation-in-quote: a period or comma after a closing quote (one of L.Q) moves
-  // inside it, and one that then follows the quote's own ending (\`Why?.”\`, \`A study..”\`) is dropped
+  // The locale's punctuation-in-quote: the periods and commas after a closing quote (one of L.Q)
+  // move inside it, a mark twice in a row once, as citeproc-js merges them (Frontiers' title suffix
+  // and delimiter, \`“A”, , in\` is \`“A,” in\`: ⛔ \`“A,”, in\`). One that then follows the quote's own
+  // ending (\`Why?.”\`, \`A study..”\`) is dropped
   if (L.q) {
     str = str
-      .replace(new RegExp('(' + L.Q + ')(' + F + ')([.,])', 'g'), '$3$1$2')
+      .replace(new RegExp('(' + L.Q + ')((?:' + T + '|[.,])*[.,])', 'g'), (m, q, run) =>
+        run.replace(/[^.,]/g, '').replace(/([.,])\\1+/g, '$1') + q + run.replace(/[.,]/g, ''))
       .replace(new RegExp('([.!?])(' + F + ')([.,])(' + F + ')(' + L.Q + ')', 'g'), '$1$2$4$5')
   }
   return str
