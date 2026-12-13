@@ -176,7 +176,7 @@ The CSL 1.0.2 specification defines ~50 XML elements. Key complexity areas:
 
 CSL name options (`et-al-min`, `et-al-use-first`, `and`, `delimiter-precedes-last`, etc.) cascade through three levels: **global** (style-level) → **section** (citation/bibliography) → **element** (`<name>` attributes). Macros are shared between citation and bibliography, so name options cannot be baked in at compile time — they must be resolved at runtime.
 
-The compiled code uses a `_nameConfig(ctx, elementOpts)` function that merges: `NAME_OPTS` (global) → `ctx._secOpts` (section, set by citation/bibliography) → `elementOpts` (element-level). The `??` (nullish coalescing) operator is used throughout to preserve empty strings and `false` values.
+The compiled code uses a `_nameConfig(ctx, elementOpts)` function that merges: `NAME_OPTS` (global) → `ctx._secOpts` (section, set by citation/bibliography) → `elementOpts` (element-level). The `??` (nullish coalescing) operator is used throughout to preserve empty strings and `false` values. The parser leaves an option a `<name>` element does not set out (null), so the section's or the style's applies and then core's default: a default given at the element would hide them (APA's `et-al-use-last`, a style's `name-delimiter`).
 
 ### Attribute empty-string handling
 

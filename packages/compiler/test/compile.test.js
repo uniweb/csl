@@ -362,6 +362,26 @@ describe('name-parts', () => {
   })
 })
 
+describe('name options a <name> inherits', () => {
+  // A <name> element that leaves out delimiter, sort-separator or et-al-use-last takes its
+  // section's or its style's (name-delimiter, sort-separator, et-al-use-last): APA's bibliography
+  // lists 19 of 25 authors, "…" and the last. ⛔ The element's defaults hid them: "…, Person18, P.,
+  // et al.", and ", " between names and in each
+  it('takes delimiter, sort-separator and et-al-use-last from its section or its style', async () => {
+    const apa = await compileAndEval(readFileSync(join(fixturesDir, 'apa.csl'), 'utf-8'))
+    const author = Array.from({ length: 25 }, (_, i) => ({ family: 'Person' + i, given: 'Pat' }))
+    const entry = apa.bibliography({ type: 'article-journal', title: 'A paper', author, issued: { 'date-parts': [[2018]] } })
+    expect(entry.text).toContain('Person17, P., Person18, P., … Person24, P. (2018).')
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" name-delimiter="; " sort-separator=" ">
+  <info><title>Inherited</title><id>inherited</id></info>
+  <citation><layout><names variable="author"><name name-as-sort-order="all" initialize-with=""/></names></layout></citation>
+</style>`)
+    const authors = [{ family: 'Smith', given: 'Jane' }, { family: 'Jones', given: 'Bob' }]
+    expect(s.citation([{ item: { type: 'book', author: authors } }]).text).toBe('Smith J; Jones B')
+  })
+})
+
 describe('et-al', () => {
   const style = (etAl, locale = '') => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">

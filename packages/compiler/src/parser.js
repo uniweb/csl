@@ -409,22 +409,27 @@ function parseNames(el) {
  * Parse <name> element.
  */
 function parseNameNode(el) {
+  // An option the element leaves out is inherited, from its section or its style (CSL), so it is
+  // left out here: null. ⛔ delimiter, sort-separator and et-al-use-last had their defaults, which
+  // hid the inherited ones: APA's bibliography (et-al-use-last="true") gave 25 authors as "…,
+  // Person18, P., et al." for "…, Person18, P., … Person24, P."
+  const useLast = attr(el, 'et-al-use-last')
   const node = {
     type: 'name',
     and: attr(el, 'and'),
-    delimiter: attr(el, 'delimiter') ?? ', ',
+    delimiter: attr(el, 'delimiter'),
     delimiterPrecedesEtAl: attr(el, 'delimiter-precedes-et-al'),
     delimiterPrecedesLast: attr(el, 'delimiter-precedes-last'),
     etAlMin: attrInt(el, 'et-al-min'),
     etAlUseFirst: attrInt(el, 'et-al-use-first'),
-    etAlUseLast: attr(el, 'et-al-use-last') === 'true',
+    etAlUseLast: useLast == null ? null : useLast === 'true',
     etAlSubsequentMin: attrInt(el, 'et-al-subsequent-min'),
     etAlSubsequentUseFirst: attrInt(el, 'et-al-subsequent-use-first'),
     form: attr(el, 'form') || 'long',
     initialize: attr(el, 'initialize') !== 'false',
     initializeWith: attr(el, 'initialize-with'),
     nameAsSortOrder: attr(el, 'name-as-sort-order'),
-    sortSeparator: attr(el, 'sort-separator') ?? ', ',
+    sortSeparator: attr(el, 'sort-separator'),
     ...parseFormatting(el),
     nameParts: [],
   }
