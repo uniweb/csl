@@ -187,13 +187,16 @@ export function labelTerm(L, key, value) {
   return getTerm(L, key, plural)
 }
 
-// A value of more than one number: parts apart by a range's or a list's joiner, one of them a
-// number, with a digit in it or a roman numeral. Words joined are one: "Michaelson-Morely"
+// A value of more than one number: parts apart by a range's or a list's joiner, the first a number,
+// with a digit in it or a roman numeral, as citeproc-js reads them ("12-15", "S12-S15", "3-B",
+// "iv-x", "XII-XV"). Words joined are one ("Michaelson-Morely"), and so is an identifier that starts
+// with letters, as a report's number or a newspaper's page in its section ("TR-2023-04", "A-12",
+// "C-12": a capital alone is no roman numeral). ⛔ Any part a number: "Nos. TR-2023-04", "pp. A-12"
 function listed(L, value) {
   const and = getTerm(L, 'and')
   const words = and && and !== 'and' ? 'and|' + and.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : 'and'
   const parts = value.split(new RegExp(`\\s*[-\\u2013,;&]\\s*|\\s+(?:${words})\\s+`, 'i'))
-  return parts.length > 1 && parts.some((part) => /\d|^[ivxlcdm]+$/i.test(part))
+  return parts.length > 1 && /\d|^(?:[ivxlcdm]+|[IVXLCDM]{2,})$/.test(parts[0])
 }
 
 function formFallback(t, key) {

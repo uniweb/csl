@@ -155,6 +155,18 @@ describe('labelTerm', () => {
     expect(labelTerm(L, 'page', '327\\-30')).toBe('page')
     expect(labelTerm(L, 'page', '5 ff.')).toBe('page')
   })
+
+  // The first part a number, as citeproc-js reads them: an identifier that starts with letters is
+  // one, a report's number and a newspaper's page in its section. ⛔ "Nos. TR-2023-04", "pp. A-12"
+  it('takes the singular for an identifier that starts with letters', () => {
+    const L = localize({ version: 1, lang: 'en-US', terms: { page: { single: 'page', multiple: 'pages' } } }, EN)
+    expect(labelTerm(L, 'page', 'A-12')).toBe('page')
+    expect(labelTerm(L, 'page', 'C-3')).toBe('page')
+    expect(labelTerm(L, 'page', 'TR-2023-04')).toBe('page')
+    expect(labelTerm(L, 'page', 'S12-S15')).toBe('pages')
+    expect(labelTerm(L, 'page', 'e101-e110')).toBe('pages')
+    expect(labelTerm(L, 'page', 'XII-XV')).toBe('pages')
+  })
 })
 
 describe('mergeLayers', () => {
