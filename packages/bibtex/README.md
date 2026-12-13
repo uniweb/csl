@@ -112,10 +112,11 @@ Parse a BibTeX string into CSL-JSON items.
 - Month abbreviations (`jan`–`dec`)
 - Name parsing with particles (`von`, `de`, `de la`) and suffixes (`Jr.`, `III`)
 - Corporate/institutional authors via double braces: `{{World Health Organization}}`
+- biblatex's fields, as Zotero, Better BibTeX and JabRef write them: `journaltitle`, `date` (ISO 8601, or a range `2020/2021`; `year` and `month` where they are given), `urldate`, `location`, `shorttitle`, `shortjournal`
 
 ### `exportBibtex(items) → string`
 
-Serialize CSL-JSON items to BibTeX. Produces clean output with en-dash page ranges (`--`) and proper name formatting.
+Serialize CSL-JSON items to BibTeX. Produces clean output with en-dash page ranges (`--`) and proper name formatting. A short title is written as `shorttitle`, a journal's abbreviation as `shortjournal` and an access date as `urldate`.
 
 ### `convertLatex(str) → string`
 

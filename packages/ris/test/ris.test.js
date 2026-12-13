@@ -167,6 +167,31 @@ ER  - `
     const items = parseRis(ris)
     expect(items[0]['collection-title']).toBe('Lecture Notes in Computer Science')
   })
+
+  // A journal's abbreviation (J2, JA) beside its title, a short title (ST), an access date (Y2, as
+  // Zotero and EndNote write it) and an ISO date. ⛔ The abbreviation was read only for a journal
+  // with no other title, the rest not at all, and "2024-05-12" was the year 2024
+  it('reads a journal abbreviation, a short title, an access date and an ISO date', () => {
+    const [item] = parseRis(`TY  - JOUR
+TI  - A Long Title: With a Subtitle
+ST  - A Long Title
+JO  - Journal of Things
+J2  - J. Things
+PY  - 2024-05-12
+Y2  - 2025/01/15/09:12:33
+ER  - `)
+    expect(item['container-title']).toBe('Journal of Things')
+    expect(item['container-title-short']).toBe('J. Things')
+    expect(item['title-short']).toBe('A Long Title')
+    expect(item.issued).toEqual({ 'date-parts': [[2024, 5, 12]] })
+    expect(item.accessed).toEqual({ 'date-parts': [[2025, 1, 15]] })
+    const [abbreviated] = parseRis(`TY  - JOUR
+TI  - T
+JA  - J. Things
+ER  - `)
+    expect(abbreviated['container-title']).toBe('J. Things')
+    expect(abbreviated['container-title-short']).toBe('J. Things')
+  })
 })
 
 // ── RIS serialization ───────────────────────────────────────────────────────
@@ -238,6 +263,21 @@ describe('exportRis', () => {
   it('handles empty input', () => {
     expect(exportRis([])).toBe('')
     expect(exportRis(null)).toBe('')
+  })
+
+  // ⛔ They were dropped
+  it('serializes a short title, a journal abbreviation and an access date', () => {
+    const out = exportRis([{
+      id: 'k', type: 'article-journal', title: 'A Long Title: With a Subtitle', 'title-short': 'A Long Title',
+      'container-title': 'Journal of Things', 'container-title-short': 'J. Things', accessed: { 'date-parts': [[2025, 1, 5]] },
+    }])
+    expect(out).toContain('ST  - A Long Title')
+    expect(out).toContain('J2  - J. Things')
+    expect(out).toContain('Y2  - 2025/01/05')
+    const [item] = parseRis(out)
+    expect(item['title-short']).toBe('A Long Title')
+    expect(item['container-title-short']).toBe('J. Things')
+    expect(item.accessed).toEqual({ 'date-parts': [[2025, 1, 5]] })
   })
 })
 

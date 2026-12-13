@@ -45,6 +45,16 @@ function serializeName(name) {
   return parts.join(', ')
 }
 
+/** A CSL date as RIS writes one: "2024/01/15" */
+function risDate(date) {
+  const dateParts = date?.['date-parts']?.[0]
+  if (!dateParts) return null
+  const parts = [String(dateParts[0])]
+  if (dateParts[1]) parts.push(String(dateParts[1]).padStart(2, '0'))
+  if (dateParts[2]) parts.push(String(dateParts[2]).padStart(2, '0'))
+  return parts.join('/')
+}
+
 // ── Public API ──────────────────────────────────────────────────────────────
 
 export function exportRis(items) {
@@ -66,26 +76,23 @@ export function exportRis(items) {
     // Editors
     if (item.editor) item.editor.forEach(e => tag('A2', serializeName(e)))
 
-    // Title
+    // Title, and its short form
     tag('TI', item.title)
+    tag('ST', item['title-short'])
 
-    // Container title
+    // Container title, and its abbreviation
     if (item['container-title']) {
       const ct = item.type === 'article-journal' ? 'JO' : 'T2'
       tag(ct, item['container-title'])
     }
+    tag('J2', item['container-title-short'])
 
     // Abstract
     tag('AB', item.abstract)
 
-    // Date
-    const dateParts = item.issued?.['date-parts']?.[0]
-    if (dateParts) {
-      const parts = [String(dateParts[0])]
-      if (dateParts[1]) parts.push(String(dateParts[1]).padStart(2, '0'))
-      if (dateParts[2]) parts.push(String(dateParts[2]).padStart(2, '0'))
-      tag('PY', parts.join('/'))
-    }
+    // Date, and access date
+    tag('PY', risDate(item.issued))
+    tag('Y2', risDate(item.accessed))
 
     // Volume, issue
     tag('VL', item.volume)

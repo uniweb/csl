@@ -95,11 +95,12 @@ Parse a RIS string into CSL-JSON items.
 - 30+ RIS type codes (`JOUR`, `BOOK`, `CHAP`, `THES`, `CONF`, `RPRT`, `GEN`, etc.)
 - Repeatable tags (`AU` for multiple authors, `KW` for keywords)
 - Automatic page merging from `SP` (start page) + `EP` (end page) tags
-- Date parsing from `PY` and `DA` tags
+- Date parsing from `PY` and `DA` tags (`2024/05/12`, or ISO 8601's `2024-05-12`), and the access date from `Y2`
+- A short title from `ST`, and a journal's abbreviation from `J2` or `JA` (its title too, where there is no other)
 - Editor (`A2`/`ED`), translator, and other contributor roles
 
 **Compatible with exports from**: PubMed, Scopus, Web of Science, Zotero, Mendeley, EndNote, Google Scholar.
 
 ### `exportRis(items) → string`
 
-Serialize CSL-JSON items to a RIS string. Each record is delimited by `TY` (type) and `ER` (end of record) tags.
+Serialize CSL-JSON items to a RIS string. Each record is delimited by `TY` (type) and `ER` (end of record) tags. A short title is written as `ST`, a container's abbreviation as `J2` and an access date as `Y2`.

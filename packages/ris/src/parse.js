@@ -81,8 +81,8 @@ function parseDate(str) {
   if (!str) return null
   str = str.trim()
 
-  // Common formats: YYYY, YYYY/MM/DD, YYYY/MM, YYYY/MM/DD/other
-  const parts = str.split('/')
+  // Common formats: YYYY, YYYY/MM/DD, YYYY/MM, YYYY/MM/DD/other, and ISO 8601's YYYY-MM-DD
+  const parts = str.split(/[/-]/)
   const year = parseInt(parts[0], 10)
   if (isNaN(year)) return null
 
@@ -162,9 +162,14 @@ function finalizeItem(record) {
   // Title
   item.title = first(raw.TI) || first(raw.T1) || ''
 
-  // Container title
-  const container = first(raw.T2) || first(raw.JO) || first(raw.JF) || first(raw.JA) || first(raw.J2)
+  // Container title, and its abbreviation (J2, JA), which stands for it where there is no other
+  const abbreviation = first(raw.J2) || first(raw.JA)
+  const container = first(raw.T2) || first(raw.JO) || first(raw.JF) || abbreviation
   if (container) item['container-title'] = container
+  if (abbreviation) item['container-title-short'] = abbreviation
+
+  // Short title
+  if (first(raw.ST)) item['title-short'] = first(raw.ST)
 
   // Abstract
   const abstract = first(raw.AB) || first(raw.N2)
@@ -176,6 +181,10 @@ function finalizeItem(record) {
     const d = parseDate(dateStr)
     if (d) item.issued = d
   }
+
+  // Access date (Y2, as Zotero and EndNote write it: "2024/01/15/09:12:33")
+  const accessed = parseDate(first(raw.Y2))
+  if (accessed) item.accessed = accessed
 
   // Simple fields
   if (first(raw.VL)) item.volume = first(raw.VL)

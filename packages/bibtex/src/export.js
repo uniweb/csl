@@ -128,13 +128,17 @@ export function exportBibtex(items) {
       if (val) fields.push(['editor', wrapBraces(val)])
     }
 
-    // Title
+    // Title, and its short form
     if (item.title) fields.push(['title', wrapBraces(escapeValue(item.title))])
+    if (item['title-short']) fields.push(['shorttitle', wrapBraces(escapeValue(item['title-short']))])
 
-    // Container title → journal or booktitle
+    // Container title → journal or booktitle; a journal's abbreviation → shortjournal
     if (item['container-title']) {
       const bibField = entryType === 'article' ? 'journal' : 'booktitle'
       fields.push([bibField, wrapBraces(escapeValue(item['container-title']))])
+    }
+    if (item['container-title-short'] && entryType === 'article') {
+      fields.push(['shortjournal', wrapBraces(escapeValue(item['container-title-short']))])
     }
 
     // Date
@@ -144,6 +148,13 @@ export function exportBibtex(items) {
       if (dateParts[1] && dateParts[1] >= 1 && dateParts[1] <= 12) {
         fields.push(['month', MONTH_NAMES[dateParts[1] - 1]])
       }
+    }
+
+    // Access date → urldate, as ISO 8601
+    const accessed = item.accessed?.['date-parts']?.[0]
+    if (accessed?.[0]) {
+      const iso = [String(accessed[0]), ...accessed.slice(1, 3).map((p) => String(p).padStart(2, '0'))].join('-')
+      fields.push(['urldate', wrapBraces(iso)])
     }
 
     // Simple fields

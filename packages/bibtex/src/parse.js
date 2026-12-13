@@ -497,6 +497,18 @@ function clean(obj) {
 
 // ── BibTeX → CSL-JSON field mapping ─────────────────────────────────────────
 
+/**
+ * A biblatex date (date, urldate): ISO 8601, "2024", "2024-05", "2024-05-12" (a time after it is
+ * left out), or a range of two, "2020/2021".
+ */
+function parseIsoDate(str) {
+  const dates = String(str).split('/').map((s) => /^\s*(-?\d{1,4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/.exec(s))
+  if (!dates[0]) return null
+  const parts = dates.filter(Boolean).slice(0, 2)
+    .map((m) => m.slice(1).filter((p) => p != null).map((p) => parseInt(p, 10)))
+  return { 'date-parts': parts }
+}
+
 function convertToCSL(entry) {
   const { type, key, fields } = entry
   const item = {
@@ -516,17 +528,32 @@ function convertToCSL(entry) {
   // Title
   if (fields.title) item.title = convertLatex(fields.title)
 
-  // Container title depends on entry type
-  if (fields.journal) item['container-title'] = convertLatex(fields.journal)
-  else if (fields.booktitle) item['container-title'] = convertLatex(fields.booktitle)
+  // Short title (shorttitle, as Zotero and biblatex write it)
+  if (fields.shorttitle) item['title-short'] = convertLatex(fields.shorttitle)
 
-  // Date
+  // Container title depends on entry type: a journal (biblatex's journaltitle) or a book title;
+  // biblatex's shortjournal is its abbreviation
+  const journal = fields.journal || fields.journaltitle
+  if (journal) item['container-title'] = convertLatex(journal)
+  else if (fields.booktitle) item['container-title'] = convertLatex(fields.booktitle)
+  if (fields.shortjournal) item['container-title-short'] = convertLatex(fields.shortjournal)
+
+  // Date: year and month, or biblatex's date. ⛔ A biblatex entry, dated by its date alone, had none
   const year = fields.year ? parseInt(fields.year, 10) : null
   const month = fields.month != null ? parseMonth(fields.month) : null
   if (year) {
     const dateParts = [year]
     if (month) dateParts.push(month)
     item.issued = { 'date-parts': [dateParts] }
+  } else if (fields.date) {
+    const issued = parseIsoDate(fields.date)
+    if (issued) item.issued = issued
+  }
+
+  // Access date (biblatex's urldate, as Zotero writes it in BibTeX too)
+  if (fields.urldate) {
+    const accessed = parseIsoDate(fields.urldate)
+    if (accessed) item.accessed = accessed
   }
 
   // Simple string fields
@@ -557,6 +584,9 @@ function convertToCSL(entry) {
       item[cslField] = val
     }
   }
+
+  // biblatex's location is BibTeX's address
+  if (!item['publisher-place'] && fields.location) item['publisher-place'] = convertLatex(fields.location)
 
   // Publisher from school/institution for thesis/report
   if (!item.publisher) {

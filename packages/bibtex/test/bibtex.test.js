@@ -294,6 +294,32 @@ describe('parseBibtex', () => {
     expect(items).toHaveLength(1)
     expect(items[0].title).toBe('Parentheses')
   })
+
+  // biblatex's fields, as Zotero, Better BibTeX and JabRef write them. ⛔ An entry dated by its
+  // date alone had no date, and one with a journaltitle no journal; a short title, a journal's
+  // abbreviation, an access date and a location were dropped
+  it('reads biblatex fields: journaltitle, date, urldate, location, shorttitle, shortjournal', () => {
+    const [article, range, both] = parseBibtex(`@article{key,
+      title = {A Long Title: With a Subtitle},
+      shorttitle = {A Long Title},
+      journaltitle = {Journal of Things},
+      shortjournal = {J. Things},
+      date = {2024-05-12},
+      urldate = {2025-01-15T09:12:33},
+      location = {Berlin}
+    }
+    @book{range, title = {T}, date = {2020/2021}}
+    @online{both, title = {T}, date = {2024-05}, year = {2023}}`)
+    expect(article['title-short']).toBe('A Long Title')
+    expect(article['container-title']).toBe('Journal of Things')
+    expect(article['container-title-short']).toBe('J. Things')
+    expect(article.issued).toEqual({ 'date-parts': [[2024, 5, 12]] })
+    expect(article.accessed).toEqual({ 'date-parts': [[2025, 1, 15]] })
+    expect(article['publisher-place']).toBe('Berlin')
+    expect(range.issued).toEqual({ 'date-parts': [[2020], [2021]] })
+    // BibTeX's year, where there is one
+    expect(both.issued).toEqual({ 'date-parts': [[2023]] })
+  })
 })
 
 // ── BibTeX serialization ────────────────────────────────────────────────────
@@ -370,6 +396,21 @@ describe('exportBibtex', () => {
   it('handles empty input', () => {
     expect(exportBibtex([])).toBe('')
     expect(exportBibtex(null)).toBe('')
+  })
+
+  // ⛔ They were dropped
+  it('serializes a short title, a journal abbreviation and an access date', () => {
+    const out = exportBibtex([{
+      id: 'k', type: 'article-journal', title: 'A Long Title: With a Subtitle', 'title-short': 'A Long Title',
+      'container-title': 'Journal of Things', 'container-title-short': 'J. Things', accessed: { 'date-parts': [[2025, 1, 5]] },
+    }])
+    expect(out).toContain('shorttitle = {A Long Title}')
+    expect(out).toContain('shortjournal = {J. Things}')
+    expect(out).toContain('urldate = {2025-01-05}')
+    const [item] = parseBibtex(out)
+    expect(item['title-short']).toBe('A Long Title')
+    expect(item['container-title-short']).toBe('J. Things')
+    expect(item.accessed).toEqual({ 'date-parts': [[2025, 1, 5]] })
   })
 })
 
