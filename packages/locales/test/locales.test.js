@@ -104,6 +104,7 @@ describe('the build', () => {
   })
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
+  // It imports every pack: under 1 s alone, over vitest's 5 s in a full run on a busy machine
   it('writes each pack as a module and as locales/v1/<lang>.json, the same data', async () => {
     const jsonDir = join(dir, 'locales', 'v1')
     const jsonFiles = readdirSync(jsonDir).filter((f) => f !== 'index.json').map((f) => f.slice(0, -5)).sort()
@@ -114,7 +115,7 @@ describe('the build', () => {
       expect(mod.default).toStrictEqual(json)
       expect(Object.keys(mod)).toEqual(['default'])
     }
-  })
+  }, 30000)
 
   it('writes the index, and language modules that export their primary dialect\'s pack', async () => {
     const index = JSON.parse(readFileSync(join(dir, 'locales', 'v1', 'index.json'), 'utf8'))
