@@ -698,8 +698,9 @@ function generateCitation(citNode, ctx) {
     if (cite._nn) cite._nn.names = ''` : ''}`
     : 'let ctx = cite._disambig ? { ..._outerCtx, _disambig: cite._disambig } : _outerCtx'}
     let item = cite.item || cite
-    // The locator's type: its label, "page" when it has none; CSL 1.0.1's "sub verbo" is "sub-verbo"
-    if (cite.locator != null) { item = { ...item, locator: cite.locator, _locatorLabel: cite.label === 'sub verbo' ? 'sub-verbo' : cite.label || 'page' } }
+    // The locator, without spaces around it, as citeproc-js reads it (⛔ "Title: 666" for " 666"), and
+    // its type: its label, "page" when it has none; CSL 1.0.1's "sub verbo" is "sub-verbo"
+    if (cite.locator != null) { item = { ...item, locator: String(cite.locator).trim(), _locatorLabel: cite.label === 'sub verbo' ? 'sub-verbo' : cite.label || 'page' } }
 ${body.code}
     return [${body.parts.join(', ')}].filter(v => v !== '').join('')
   })

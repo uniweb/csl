@@ -636,6 +636,18 @@ describe('ranges', () => {
     expect(s.citation([{ item, locator: '321-328' }]).text).toBe('321\u20138')
     expect(s.citation([{ item, locator: '321-328', label: 'chapter' }]).text).toBe('321\u2013328')
   })
+
+  // A locator without spaces around it, as citeproc-js reads it (the suite's
+  // locator_WithLeadingSpace). ⛔ "Title: 666" for " 666"
+  it('takes a locator without spaces around it', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0">
+  <info><title>Locator</title><id>locator</id></info>
+  <citation><layout><group delimiter=":"><text variable="title"/><text variable="locator"/></group></layout></citation>
+</style>`)
+    expect(s.citation([{ item: { type: 'book', title: 'Title' }, locator: ' 666 ' }]).text).toBe('Title:666')
+    expect(s.citation([{ item: { type: 'book', title: 'Title' }, locator: 12 }]).text).toBe('Title:12')
+  })
 })
 
 describe('bibliography sort', () => {
