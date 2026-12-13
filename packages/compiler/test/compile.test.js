@@ -455,6 +455,22 @@ describe('group suppression', () => {
     expect(await render(layout, [{}, { edition: '2' }, { edition: 'Rev.' }])).toEqual(['', '(2nd ed.)', '(Rev. ed.)'])
   })
 
+  // A <choose>'s branch children are the group's own parts, each apart by its delimiter, and so are
+  // those of a <choose> in a branch, at any depth (citeproc-js). ⛔ A <choose> in a branch joined its
+  // children with nothing: "T, 123x, P", Chicago's interview cite "(Novelist“On Writing”)"
+  it('puts the group\'s delimiter between the children of a <choose> in a <choose>', async () => {
+    const layout = `<group delimiter=", "><text variable="title"/>
+      <choose><if variable="volume"><text variable="volume"/>
+        <choose><if variable="issue"><text variable="issue"/>
+          <choose><if variable="page"><text variable="page"/><text value="x"/></if></choose>
+        </if></choose>
+      </if></choose>
+      <text variable="publisher"/>
+    </group>`
+    const items = [{ volume: '1', issue: '2', page: '3', publisher: 'P' }, { volume: '1', publisher: 'P' }]
+    expect(await render(layout, items)).toEqual(['T, 1, 2, 3, x, P', 'T, 1, P'])
+  })
+
   // A macro is suppressed as a group is, as citeproc-js has it. ⛔ "ed.|T"
   it('suppresses a macro as a group', async () => {
     expect(await render('<text macro="edition"/><text variable="title" prefix="|"/>', [{}, { edition: '2' }])).toEqual(['|T', '2 ed.|T'])

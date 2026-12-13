@@ -976,27 +976,28 @@ function generateGroupElement(node, ctx, indent) {
   // macros included, before the frame closes
   lines.push(`${indent}const ${f} = _frame(ctx)`)
   if (node.children.some(c => c.type === 'choose')) {
-    // A <choose>'s branch children are the group's own parts, each apart by its delimiter
+    // A <choose>'s branch children are the group's own parts, each apart by its delimiter, and so
+    // are those of a <choose> in a branch, as citeproc-js has them. ⛔ A <choose> in a branch joined
+    // its children with nothing: Chicago's interview cite "(Novelist“On Writing”)"
     lines.push(`${indent}const ${partsVar} = []`)
-    for (const child of node.children) {
-      if (child.type !== 'choose') {
-        const result = generateElement(child, ctx, indent)
-        if (result.code) lines.push(result.code)
-        lines.push(`${indent}${partsVar}.push(${result.expr})`)
-        continue
-      }
-      const branches = child.conditions.map((cond, i) => [`${i === 0 ? 'if' : 'else if'} (${generateConditionTest(cond, ctx)})`, cond.children])
-      if (child.else) branches.push(['else', child.else.children])
-      for (const [head, children] of branches) {
-        lines.push(`${indent}${head} {`)
-        for (const branchChild of children) {
-          const result = generateElement(branchChild, ctx, indent + '  ')
+    const push = (children, indent) => {
+      for (const child of children) {
+        if (child.type !== 'choose') {
+          const result = generateElement(child, ctx, indent)
           if (result.code) lines.push(result.code)
-          lines.push(`${indent}  ${partsVar}.push(${result.expr})`)
+          lines.push(`${indent}${partsVar}.push(${result.expr})`)
+          continue
         }
-        lines.push(`${indent}}`)
+        const branches = child.conditions.map((cond, i) => [`${i === 0 ? 'if' : 'else if'} (${generateConditionTest(cond, ctx)})`, cond.children])
+        if (child.else) branches.push(['else', child.else.children])
+        for (const [head, children] of branches) {
+          lines.push(`${indent}${head} {`)
+          push(children, indent + '  ')
+          lines.push(`${indent}}`)
+        }
       }
     }
+    push(node.children, indent)
   } else {
     const children = generateChildren(node.children, ctx, indent)
     if (children.code) lines.push(children.code)
