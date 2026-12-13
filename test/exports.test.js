@@ -8,6 +8,7 @@ describe('@citestyle/core exports', () => {
     expect(typeof core.formatNames).toBe('function')
     expect(typeof core.subsequentAuthor).toBe('function')
     expect(typeof core.formatDate).toBe('function')
+    expect(typeof core.readDate).toBe('function')
     expect(typeof core.titleCase).toBe('function')
     expect(typeof core.sentenceCase).toBe('function')
     expect(typeof core.capitalize).toBe('function')
@@ -27,7 +28,7 @@ describe('@citestyle/core exports', () => {
   it('has no unexpected exports', async () => {
     const core = await import('../packages/core/src/index.js')
     const expected = new Set([
-      'formatNames', 'subsequentAuthor', 'formatDate',
+      'formatNames', 'subsequentAuthor', 'formatDate', 'readDate',
       'titleCase', 'sentenceCase', 'capitalize', 'applyTextCase', 'stripNocaseSpans', 'readMarkup',
       'ordinal', 'longOrdinal', 'roman',
       'pageRange',

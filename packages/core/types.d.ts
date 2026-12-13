@@ -2,6 +2,7 @@ export {
   formatNames,
   subsequentAuthor,
   formatDate,
+  readDate,
   applyTextCase,
   titleCase,
   sentenceCase,

@@ -1,3 +1,5 @@
+import { readDate } from '@citestyle/core'
+
 /**
  * Citation registry — tracks cross-citation state for a compiled style.
  *
@@ -293,7 +295,7 @@ export function createRegistry(style, options = {}) {
       return {
         cite,
         names: nn.names,
-        year: String(cite.item.issued?.['date-parts']?.[0]?.[0] ?? ''),
+        year: String(readDate(cite.item.issued)?.['date-parts']?.[0]?.[0] ?? ''),
         suffix: cite.item['year-suffix'] || '',
         locator: cite.locator != null && cite.locator !== '',
       }
@@ -705,7 +707,7 @@ function authorYearKey(item) {
     if (n.literal) return n.literal
     return (n.family || '') + '|' + (n.given || '')
   }).join(';')
-  const year = item.issued?.['date-parts']?.[0]?.[0]
+  const year = readDate(item.issued)?.['date-parts']?.[0]?.[0]
   if (year == null) return ''
   return nameStr + '/' + year
 }

@@ -280,6 +280,31 @@ describe('subsequent-author-substitute', () => {
   })
 })
 
+// A date given as written ("raw") is read as citeproc-js reads it, for the year suffixes, the
+// collapsing, the sort and is-uncertain-date. ⛔ It rendered nothing: "(Smith a, b)", "(Jones;
+// Adams)", "Smith, Ann. a. Alpha. P."
+describe('a raw date', () => {
+  it('renders, sorts, disambiguates and collapses as date-parts do', async () => {
+    const chicago = await compileStyle(readFileSync(join(fixturesDir, 'chicago-author-date.csl'), 'utf-8'))
+    const smith = [{ family: 'Smith', given: 'Ann' }]
+    const reg = createRegistry(chicago)
+    reg.addItems([
+      { id: 'raw-a', type: 'book', title: 'Alpha', author: smith, issued: { raw: '2020' }, publisher: 'P' },
+      { id: 'raw-b', type: 'book', title: 'Beta', author: smith, issued: { raw: 'May 2020' }, publisher: 'P' },
+      { id: 'raw-c', type: 'book', title: 'Gamma', author: [{ family: 'Jones', given: 'Bo' }], issued: { raw: 'circa 1900' }, publisher: 'P' },
+      { id: 'raw-d', type: 'book', title: 'Delta', author: [{ family: 'Adams', given: 'Cy' }], issued: { raw: 'in press' }, publisher: 'P' },
+    ])
+    expect(reg.cite([{ id: 'raw-a' }, { id: 'raw-b' }]).text).toBe('(Smith 2020a, 2020b)')
+    expect(reg.cite([{ id: 'raw-c' }, { id: 'raw-d' }]).text).toBe('(Jones [1900?]; Adams in press)')
+    expect(reg.getBibliography().map((e) => e.text)).toEqual([
+      'Adams, Cy. in press. Delta. P.',
+      'Jones, Bo. [1900?]. Gamma. P.',
+      'Smith, Ann. 2020a. Alpha. P.',
+      'Smith, Ann. 2020b. Beta. P.',
+    ])
+  })
+})
+
 describe('year-suffix disambiguation', () => {
   let style
 

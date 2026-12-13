@@ -103,6 +103,20 @@ formatDate({ 'date-parts': [[1999, 5, 3], [2000, 6, 9]] }, us)  // → "May 3, 1
 formatDate({ 'date-parts': [[1987], [0]] }, { dateParts: [{ name: 'year' }] })  // → "1987–"
 ```
 
+#### `readDate(date)`
+
+A CSL-JSON date as a style reads it: as it is, or, when it has no date-parts, as its `raw` string gives them, as citeproc-js reads one. `formatDate`, `dateSortKey`, a compiled style's `is-uncertain-date` and the registry all read a date through it. It reads numeric dates (a month before a day unless the first number is over 12), English month and season names, ranges (with a hyphen, a slash or a dash), eras and circa markers. A raw date with no year, or a day with no month, is a literal date, rendered as written.
+
+```javascript
+import { readDate } from '@citestyle/core'
+
+readDate({ raw: '2020-05-12' })       // → { raw, 'date-parts': [[2020, 5, 12]] }
+readDate({ raw: 'May–June 2020' })    // → { raw, 'date-parts': [[2020, 5], [2020, 6]] }
+readDate({ raw: 'Spring 2020' })      // → { raw, 'date-parts': [[2020, 13]] }, a season
+readDate({ raw: 'c. 1900' })          // → { raw, 'date-parts': [[1900]], circa: true }
+readDate({ raw: 'in press' })         // → { raw, literal: 'in press' }
+```
+
 ### Text-case transforms
 
 All transforms respect `<span class="nocase">` protection in CSL-JSON values — brand names like "iPhone" and chemical terms like "pH" are preserved.

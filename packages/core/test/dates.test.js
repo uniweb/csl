@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatDate } from '../src/dates.js'
+import { formatDate, readDate } from '../src/dates.js'
 
 describe('formatDate', () => {
   it('returns empty string for null/empty input', () => {
@@ -146,3 +146,58 @@ describe('formatDate', () => {
     })).toBe('24')
   })
 })
+
+// A date given as written, in "raw" (CSL-JSON), read as citeproc-js reads one; with its en-dash
+// ranges, "Autumn" and "c." too, which citeproc-js does not read
+describe('readDate', () => {
+  const parts = (raw) => {
+    const d = readDate({ raw })
+    return d.literal != null ? { literal: d.literal } : d.circa ? { parts: d['date-parts'], circa: true } : d['date-parts']
+  }
+
+  it('reads numeric dates, month and season names, and eras', () => {
+    expect(parts('2020')).toEqual([[2020]])
+    expect(parts('2020-05-12')).toEqual([[2020, 5, 12]])
+    expect(parts('2020/05/12')).toEqual([[2020, 5, 12]])
+    expect(parts('2020-05-12T10:00:00Z')).toEqual([[2020, 5, 12]])
+    expect(parts('05/12/2020')).toEqual([[2020, 5, 12]])
+    expect(parts('25/12/2020')).toEqual([[2020, 12, 25]])
+    expect(parts('May 12, 2020')).toEqual([[2020, 5, 12]])
+    expect(parts('12 May 2020')).toEqual([[2020, 5, 12]])
+    expect(parts('Dec. 2019')).toEqual([[2019, 12]])
+    expect(parts('Spring 2020')).toEqual([[2020, 13]])
+    expect(parts('Autumn 2020')).toEqual([[2020, 15]])
+    expect(parts('44 BC')).toEqual([[-44]])
+    expect(parts('79 AD')).toEqual([[79]])
+    expect(parts('c. 1900')).toEqual({ parts: [[1900]], circa: true })
+    expect(parts('1900?')).toEqual({ parts: [[1900]], circa: true })
+  })
+
+  it('reads a range, each side taking the parts it lacks from the other', () => {
+    expect(parts('1999-2001')).toEqual([[1999], [2001]])
+    expect(parts('1999\u20132001')).toEqual([[1999], [2001]])
+    expect(parts('May\u2013June 2020')).toEqual([[2020, 5], [2020, 6]])
+    expect(parts('May 3-9, 2000')).toEqual([[2000, 5, 3], [2000, 5, 9]])
+    expect(parts('2020-05-12/2020-06-01')).toEqual([[2020, 5, 12], [2020, 6, 1]])
+  })
+
+  it('keeps a date with no year, or a day with no month, as written', () => {
+    expect(parts('in press')).toEqual({ literal: 'in press' })
+    expect(parts('5. Mai 2020')).toEqual({ literal: '5. Mai 2020' })
+    expect(parts('"Easter 1916"')).toEqual({ literal: 'Easter 1916' })
+  })
+
+  // Date-parts come first: a raw date is read only without them
+  it('leaves a date with date-parts as it is', () => {
+    const date = { 'date-parts': [[2001]], raw: '1999' }
+    expect(readDate(date)).toBe(date)
+  })
+
+  // ⛔ A raw date rendered nothing
+  it('renders a raw date', () => {
+    const monthYear = { dateParts: [{ name: 'month', suffix: ' ' }, { name: 'year' }] }
+    expect(formatDate({ raw: 'Spring 1999 - Summer 2001' }, monthYear)).toBe('Spring 1999\u2013Summer 2001')
+    expect(formatDate({ 'date-parts': [], raw: 'Bogus Date' }, monthYear)).toBe('Bogus Date')
+  })
+})
+

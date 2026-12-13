@@ -68,10 +68,10 @@ export interface CslDate {
   'date-parts'?: number[][]
   /** Literal date string (used as-is, not parsed) */
   literal?: string
-  /** Raw date string for parsing */
+  /** A date as written, read when there are no date-parts ("2020-05-12", "May 2020", "1999–2001") */
   raw?: string
-  /** Season number (1=spring, 2=summer, 3=fall, 4=winter) */
-  season?: number
+  /** Season: 1 to 4 (spring, summer, autumn, winter), or a name as written; renders when there is no month */
+  season?: number | string
   /** Approximate date flag */
   circa?: boolean
 }
@@ -551,6 +551,13 @@ export declare function subsequentAuthor(sas: SubsequentAuthorContext | null | u
  * `yearSuffix.only`, a cite collapsed to its year suffix, that date renders the suffix alone.
  */
 export declare function formatDate(date: CslDate, config?: DateFormatConfig, yearSuffix?: { s?: string; only?: boolean }): string
+
+/**
+ * A CSL-JSON date as a style reads it: as it is, or, when it has no date-parts, as its `raw` string
+ * gives them (numeric dates, English month and season names, ranges, eras, circa), as citeproc-js
+ * reads one; a raw date with no year, or a day with no month, is a literal date as written.
+ */
+export declare function readDate<T extends CslDate | null | undefined>(date: T): T
 
 /** Date formatting configuration */
 export interface DateFormatConfig {

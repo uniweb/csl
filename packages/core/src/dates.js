@@ -4,7 +4,7 @@ import { getTerm, dayOrdinal } from './locale.js'
  * Date formatting engine.
  *
  * Handles: localized and non-localized date forms, date-part formatting,
- * date ranges, seasons.
+ * date ranges, seasons, eras, and a date given as written ("raw", see readDate).
  *
  * @param {import('@citestyle/types').CslDate} date
  * @param {object} config - Style-specific config baked in by compiler
@@ -25,6 +25,7 @@ import { getTerm, dayOrdinal } from './locale.js'
  * @returns {string} Formatted date string
  */
 export function formatDate(date, config = {}, yearSuffix) {
+  date = readDate(date)
   if (!date) return ''
 
   // Handle literal dates
@@ -183,4 +184,72 @@ const DEFAULT_MONTHS = {
 
 const DEFAULT_SEASONS = {
   '1': 'Spring', '2': 'Summer', '3': 'Autumn', '4': 'Winter',
+}
+
+/**
+ * A CSL-JSON date as a style reads it: as it is, or, when it has no date-parts, as its "raw"
+ * string gives them, as citeproc-js reads one. ⛔ A raw date rendered nothing
+ *
+ *   2020-05-12, 2020/05/12, 05/12/2020   [2020, 5, 12] (a month before a day, unless over 12)
+ *   May 12, 2020; 12 May 2020; Dec. 2019  [2020, 5, 12], [2019, 12]
+ *   Spring 2020                           [2020, 13], a season
+ *   1999-2001, 1999–2001, May–June 2020   a range; a side takes the parts it lacks from the other
+ *   44 BC, 79 AD, -44                     [-44], [79]
+ *   c. 1900, ca. 1900, circa 1900, 1900?  [1900], circa
+ *
+ * Month and season names are English, as citeproc-js reads them. A raw date with no year, or a day
+ * with no month, is a literal date, as written ("in press", "5. Mai 2020", "12.5.2020"), and so is
+ * one in quotes.
+ *
+ * @param {object} date - CSL-JSON date
+ * @returns {object} the date, with its date-parts (and circa) or its literal
+ */
+export function readDate(date) {
+  if (!date || date.literal || date['date-parts']?.[0]?.length || typeof date.raw !== 'string') return date
+  return { ...date, ...rawDate(date.raw.replace(/T\d.*/, '').trim()) }
+}
+
+const MONTHS = 'janfebmaraprmayjunjulaugsepoctnovdecsprsumautwin'
+
+function rawDate(txt) {
+  if (/^".*"$/.test(txt)) return { literal: txt.slice(1, -1) }
+  if (/^-?\d+$/.test(txt)) return { 'date-parts': [[+txt]] }
+  // A numeric date is one token ("2020-05-12", "05/12/2020"), so a "-", "/" or dash alone is a range's
+  const tokens = txt.match(/\d{4}([-/]\d\d?){1,2}(?!\d)|(\d\d?[-/]){1,2}\d{4}|\d+|[a-z]+|[-/–—?~]/gi) || []
+  const at = tokens.findIndex((t) => /^[-/–—]$/.test(t))
+  const sides = (at < 0 ? [tokens] : [tokens.slice(0, at), tokens.slice(at + 1)]).map(dateSide)
+  const [from, to = from] = sides
+  for (const p of DATE_PARTS) {
+    from[p] ??= to[p]
+    to[p] ??= from[p]
+  }
+  if (from.year == null || (from.day && !from.month)) return { literal: txt }
+  const out = { 'date-parts': sides.map((d) => [d.year, d.month, d.day].filter((v) => v != null)) }
+  if (tokens.some((t) => /^(c|ca|circa|[?~])$/i.test(t))) out.circa = true
+  return out
+}
+
+// One side of a raw date: a numeric date, a year, a month's name, a day, an era
+function dateSide(tokens) {
+  const d = {}
+  let day, last
+  for (const t of tokens) {
+    const month = t[2] ? MONTHS.indexOf(t.slice(0, 3).toLowerCase().replace('fal', 'aut')) : -1
+    if (/\d\D/.test(t)) {
+      // The year first, or last after the month and the day (the day first when over 12)
+      const ns = t.split(/\D/).map(Number)
+      if (ns[0] > 31) [d.year, d.month, d.day] = ns
+      else [d.year, d.month, d.day] = [ns.pop(), ...(ns[0] > 12 ? ns.reverse() : ns)]
+    } else if (!isNaN(t)) {
+      last = +t
+      if (last > 31) d.year = last
+      else day = last
+    } else if (last != null && /^(bc|ad|ce)/i.test(t)) {
+      // An era makes a year of the number before it
+      d.year = /^bc/i.test(t) ? -last : last
+      if (day === last) day = undefined
+    } else if (month % 3 === 0) d.month = month / 3 + 1
+  }
+  if (day) d.day = day
+  return d
 }

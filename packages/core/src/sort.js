@@ -1,6 +1,7 @@
 /**
  * Sorting (CSL "Sorting"): comparing items by a style's sort keys, and a date's sort key.
  */
+import { readDate } from './dates.js'
 
 /** Collators by locale, made once each */
 const collators = new Map()
@@ -73,7 +74,7 @@ const DATE_PARTS = ['year', 'month', 'day']
  * @returns {string} The key, '' for none
  */
 export function dateSortKey(date, parts = DATE_PARTS) {
-  const dp = date?.['date-parts']
+  const dp = readDate(date)?.['date-parts']
   if (!dp || !dp[0]) return ''
   const start = datePartsKey(dp[0], parts)
   if (!start) return ''

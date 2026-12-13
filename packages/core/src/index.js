@@ -7,7 +7,7 @@
  */
 
 export { formatNames, subsequentAuthor } from './names.js'
-export { formatDate } from './dates.js'
+export { formatDate, readDate } from './dates.js'
 export { titleCase, sentenceCase, capitalize, applyTextCase, stripNocaseSpans } from './text.js'
 export { readMarkup } from './markup.js'
 export { ordinal, longOrdinal, roman } from './numbers.js'
