@@ -100,6 +100,15 @@ describe('formatDate', () => {
     expect(formatDate({ 'date-parts': [[2018, 3]], season: 4 }, monthYear)).toBe('March 2018')
   })
 
+  // A year before the common era, or of fewer than four digits, has its era: English with no
+  // locale. ⛔ "-100–-44", "79"
+  it('puts the era after a year', () => {
+    const year = { dateParts: [{ name: 'year' }] }
+    expect(formatDate({ 'date-parts': [[-100], [-44]] }, year)).toBe('100 BC\u201344 BC')
+    expect(formatDate({ 'date-parts': [['79']] }, year)).toBe('79 AD')
+    expect(formatDate({ 'date-parts': [[2024]] }, { dateParts: [{ name: 'year', form: 'short' }] })).toBe('24')
+  })
+
   // The range delimiter of the largest part that differs (CSL's example), and an open range, whose
   // end year is 0. ⛔ "May–June 2008/2009", and "1987–0"
   it('takes the range delimiter of the part it splits at, and an open range', () => {

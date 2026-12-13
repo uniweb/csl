@@ -580,6 +580,23 @@ describe('text-case on a macro', () => {
   })
 })
 
+describe('AD and BC', () => {
+  const style = (defaultLocale) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${defaultLocale ? ` default-locale="${defaultLocale}"` : ''}>
+  <info><title>Eras</title><id>eras</id></info>
+  <citation><layout><date variable="issued"><date-part name="year"/></date></layout></citation>
+</style>`
+  const year = (s, y) => s.citation([{ item: { id: 'a', type: 'book', issued: { 'date-parts': [[y]] } } }]).text
+
+  // A negative year takes the "bc" term, and a positive one of fewer than four digits the "ad"
+  // term (CSL "AD and BC"), the locale's. ⛔ "-44", "79" and "765"
+  it('puts the era after a year before the common era, or of fewer than four digits', async () => {
+    const english = await compileAndEval(style())
+    expect([-44, 79, 765, 1500].map((y) => year(english, y))).toEqual(['44 BC', '79 AD', '765 AD', '1500'])
+    expect(year(await compileAndEval(style('de-DE')), -44)).toBe('44\u00a0v.\u00a0Chr.')
+  })
+})
+
 describe('title case and an item\'s language', () => {
   const style = (defaultLocale) => `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"${defaultLocale ? ` default-locale="${defaultLocale}"` : ''}>

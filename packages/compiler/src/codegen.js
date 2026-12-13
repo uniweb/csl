@@ -1252,6 +1252,7 @@ function noteDateReach(node, ctx) {
   // A localized date's parts are the locale's; a pack's format can hold any of them
   const may = (name) => (node.form ? allowed.includes(name) : !!own(name))
   if (node.form) reach.dateForms.add(node.form)
+  if (may('year')) reach.keys.add('ad').add('bc')
   if (may('month')) reach.months = true
   if (may('day') && (node.form || own('day')?.form === 'ordinal')) {
     reach.dayOrdinals = true

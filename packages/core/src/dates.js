@@ -122,11 +122,15 @@ function formatDatePart(cfg, vals, terms) {
 
   if (name === 'year') {
     if (year == null) return ''
-    let y = String(year)
-    if (form === 'short') {
-      y = y.slice(-2)
+    // A negative year takes the "bc" term, and a positive one of fewer than four digits the "ad"
+    // term (CSL "AD and BC"): "2500 BC", "79 AD". ⛔ "-2500", "79"
+    const n = parseInt(year, 10)
+    if (n < 0 || (n > 0 && n < 1000)) {
+      const era = n < 0 ? 'bc' : 'ad'
+      return Math.abs(n) + (terms.locale ? getTerm(terms.locale, era) : era === 'bc' ? ' BC' : ' AD')
     }
-    return y
+    const y = String(year)
+    return form === 'short' ? y.slice(-2) : y
   }
 
   if (name === 'month') {
