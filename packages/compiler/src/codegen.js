@@ -617,7 +617,7 @@ function generateBibliography(bibNode, ctx) {
   // ⛔ Both went after it: a prefix "> " printed "T> .", and an entry with nothing in it ".", as
   // Chicago's interview with no archive or link, which CMOS cites in the text only
   const affixed = [layout.prefix && JSON.stringify(layout.prefix), '_body', layout.suffix && JSON.stringify(layout.suffix)].filter(Boolean)
-  joinCode += `\n  const _raw = ${affixed.length > 1 ? '_body && ' + affixed.join(' + ') : '_body'}`
+  joinCode += '\n' + layoutRaw(affixed.length > 1 ? '_body && ' + affixed.join(' + ') : '_body', layout, ctx)
 
   ctx.reach.punctuation = true
 
@@ -678,7 +678,6 @@ function generateCitation(citNode, ctx) {
   const layout = citNode.layout
   const body = generateChildren(layout.children, ctx, '    ')
   const citeDelimiter = layout.delimiter ? JSON.stringify(layout.delimiter) : '"; "'
-  const isSuperscript = layout.verticalAlign === 'sup'
   const sortCode = citNode.sort ? generateSortFunction(citNode.sort, 'citationSort', 'CITE_SORT_KEYS', 'CIT_NAME_OPTS') : ''
 
   // The citation's <sort> orders its cites (CSL), keeping the order they are given in where its keys
@@ -711,12 +710,23 @@ ${body.code}
   // Each cite in its own affixes, apart by the delimiter before it: a cite's _delim in a citation
   // that groups its cites, else the layout's (core's joinCites). ⛔ A cite's prefix and suffix were
   // not rendered: "(Smith 2000)" for "(See Smith 2000)"
-  const _raw = ${layout.prefix ? JSON.stringify(layout.prefix) + ' + ' : ''}joinCites(rendered, cites, ${citeDelimiter})${layout.suffix ? ' + ' + JSON.stringify(layout.suffix) : ''}
+${layoutRaw(`${layout.prefix ? JSON.stringify(layout.prefix) + ' + ' : ''}joinCites(rendered, cites, ${citeDelimiter})${layout.suffix ? ' + ' + JSON.stringify(layout.suffix) : ''}`, layout, ctx)}
   const _norm = _normalizePunctuation(_raw, _outerCtx._L)
   const text = stripFormatting(_norm)
-  const html = '<span class="csl-citation">${isSuperscript ? '<sup>' : ''}' + toHtml(_norm) + '${isSuperscript ? '</sup>' : ''}</span>'
+  const html = '<span class="csl-citation">' + toHtml(_norm) + '</span>'
   return { text, html }
 }${sortCode}`
+}
+
+/**
+ * What a layout renders (`expr`, its affixes in it) as `_raw`, in the layout's formatting, as
+ * citeproc-js sets it: CSL allows font-style, font-weight, font-variant, text-decoration and
+ * vertical-align on a <layout>. ⛔ A citation's vertical-align="sup" was read, and no other:
+ * Science Translational Medicine's italic "(1, 2)" printed in roman
+ */
+function layoutRaw(expr, layout, ctx) {
+  const formatted = applyFormatting('_layout', { ...layout, quotes: false }, ctx)
+  return formatted === '_layout' ? `  const _raw = ${expr}` : `  const _layout = ${expr}\n  const _raw = ${formatted}`
 }
 
 // ── Sort generation ──────────────────────────────────────────────────────────
@@ -1404,9 +1414,9 @@ function applyTextCase(expr, textCase) {
 function applyFormatting(expr, node, ctx) {
   // CSL rendering order: quotes → font formatting → display
   if (node.quotes) {
-    // A quotation: the locale's quotes (de-DE \u201e\u2026\u201c, en-US \u201c\u2026\u201d, fr-FR \u00ab\u00a0\u2026\u00a0\u00bb), outer or
-    // inner by depth with a value's own (readQuotes), set where the entry is whole (PUNCTUATION).
-    // \u26d4 They were English curly quotes in every locale.
+    // A quotation: the locale's quotes (de-DE „…“, en-US “…”, fr-FR « … »), outer or inner by
+    // depth with a value's own (readQuotes), set where the entry is whole (PUNCTUATION).
+    // ⛔ They were English curly quotes in every locale.
     ctx.reach.quotes = true
     expr = `(${expr} ? '\\uE00E' + ${expr} + '\\uE00F' : '')`
   }

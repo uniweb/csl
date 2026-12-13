@@ -342,6 +342,28 @@ describe('the layout\'s affixes', () => {
     expect(entry.html).toBe('<div class="csl-entry"><span class="csl-title"><i>T</i>.</span></div>')
     expect(s.citation([{ item: { type: 'book', title: 'T' } }]).text).toBe('T')
   })
+
+  // A layout's formatting goes around what it renders, its affixes in it, as citeproc-js sets it:
+  // Science Translational Medicine's italic citations. ⛔ Only a citation's vertical-align="sup" was
+  // read: "(1, 2)" in roman, and an empty <sup> for a citation that rendered nothing
+  it('formats what the layout renders, its affixes in it', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Layout Formatting</title><id>layout-formatting</id></info>
+  <citation><layout prefix="(" suffix=")" delimiter=", " font-style="italic"><text variable="title"/></layout></citation>
+  <bibliography><layout suffix="." font-weight="bold" vertical-align="sup"><text variable="title"/></layout></bibliography>
+</style>`)
+    const book = (title) => ({ item: { type: 'book', title } })
+    expect(s.citation([book('A'), book('B')]).html).toBe('<span class="csl-citation"><i>(<span class="csl-title">A</span>, <span class="csl-title">B</span>)</i></span>')
+    expect(s.bibliography({ type: 'book', title: 'T' }).html).toBe('<div class="csl-entry"><sup><b><span class="csl-title">T</span>.</b></sup></div>')
+    const sup = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Superscript</title><id>superscript</id></info>
+  <citation><layout vertical-align="sup"><text variable="citation-number"/></layout></citation>
+</style>`)
+    expect(sup.citation([{ item: { type: 'book', 'citation-number': 1 } }]).html).toBe('<span class="csl-citation"><sup><span class="csl-citation-number">1</span></sup></span>')
+    expect(sup.citation([{ item: { type: 'book' } }]).html).toBe('<span class="csl-citation"></span>')
+  })
 })
 
 describe('name-parts', () => {
