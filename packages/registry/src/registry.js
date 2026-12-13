@@ -170,74 +170,40 @@ export function createRegistry(style, options = {}) {
   // ── Numeric cite collapsing ──────────────────────────────────────────────
 
   /**
-   * Collapse numeric citations into ranges.
-   * [1, 2, 3, 5] → [1–3, 5]
+   * Collapse a numeric citation's cites (collapse="citation-number"), as citeproc-js does: three
+   * numbers or more in a row are a range, its first cite and its last apart by an en dash, each in
+   * its own affixes ("[1–3, 5]", "[1]–[3], [5]"), the layout's delimiter between the others.
+   *
+   * A cite in a range renders its number alone, as a bare item of its type does: one that renders
+   * more, such as its locator, is in none, nor is one with a suffix of its own; one with a prefix of
+   * its own may start one ("[1], see [2]–[5]"). The cites are in the citation's order, its sort's.
+   * The style renders them (citation(), a cite's _delim).
+   * ⛔ A cite with a locator or affixes kept the citation from collapsing at all: "[1], [2], [3],
+   * [4, p. 7], [5]"; the affixes around a single cite's number were taken for the layout's,
+   * "[1–3, 5]" for "[1]–[3], [5]"; and a range was not rendered by the style, its delimiter ", "
+   * where the layout has none.
    */
   function collapseNumericCitation(resolvedCites, ctx) {
-    const sorted = [...resolvedCites].sort((a, b) =>
-      (a.item['citation-number'] || 0) - (b.item['citation-number'] || 0)
-    )
+    const one = (cite) => style.citation([cite], ctx).text
+    const numbers = resolvedCites.map((cite) => {
+      const n = cite.item['citation-number']
+      if (n == null || cite.suffix) return null
+      const { prefix, ...rest } = cite
+      const bare = { item: { id: cite.item.id, type: cite.item.type, 'citation-number': n } }
+      return one(rest) === one(bare) ? Number(n) : null
+    })
 
-    const numbers = sorted.map(c => c.item['citation-number'] || 0)
-    // A cite with a locator or affixes of its own is not a number in a range: "[1, 2 p. 5, 3]"
-    const hasLocators = sorted.some(c => c.locator != null || c.prefix || c.suffix)
-
-    if (hasLocators) {
-      return style.citation(sorted, ctx)
-    }
-
-    const ranges = []
-    let rangeStart = numbers[0]
-    let rangeEnd = numbers[0]
-
-    for (let i = 1; i < numbers.length; i++) {
-      if (numbers[i] === rangeEnd + 1) {
-        rangeEnd = numbers[i]
-      } else {
-        ranges.push([rangeStart, rangeEnd])
-        rangeStart = numbers[i]
-        rangeEnd = numbers[i]
+    const plan = []
+    for (let i = 0; i < resolvedCites.length; i++) {
+      let j = i
+      while (numbers[i] != null && j + 1 < resolvedCites.length && numbers[j + 1] === numbers[j] + 1 && !resolvedCites[j + 1].prefix) j++
+      plan.push(resolvedCites[i])
+      if (j - i >= 2) {
+        plan.push({ ...resolvedCites[j], _delim: '\u2013' })
+        i = j
       }
     }
-    ranges.push([rangeStart, rangeEnd])
-
-    const hasCollapsible = ranges.some(([s, e]) => e - s >= 2)
-    if (!hasCollapsible) {
-      return style.citation(sorted, ctx)
-    }
-
-    const singleResult = style.citation([sorted[0]], ctx)
-    const singleNum = String(numbers[0])
-
-    const textIdx = singleResult.text.indexOf(singleNum)
-    const textPrefix = textIdx >= 0 ? singleResult.text.slice(0, textIdx) : ''
-    const textSuffix = textIdx >= 0 ? singleResult.text.slice(textIdx + singleNum.length) : ''
-
-    const delimiter = style.meta?.citationLayoutDelimiter || ', '
-    const rangeStrs = ranges.map(([s, e]) => {
-      if (s === e) return String(s)
-      if (e - s === 1) return `${s}${delimiter}${e}`
-      return `${s}\u2013${e}`
-    })
-    const collapsedText = textPrefix + rangeStrs.join(delimiter) + textSuffix
-
-    const htmlPrefix = singleResult.html.includes('<sup>')
-      ? '<span class="csl-citation"><sup>' : '<span class="csl-citation">'
-    const htmlSuffix = singleResult.html.includes('</sup>')
-      ? '</sup></span>' : '</span>'
-    const innerHtml = singleResult.html
-      .replace(/<span class="csl-citation">/, '')
-      .replace(/<\/span>$/, '')
-      .replace(/<sup>/, '')
-      .replace(/<\/sup>/, '')
-    const htmlNumIdx = innerHtml.indexOf(singleNum)
-    const htmlInnerPrefix = htmlNumIdx >= 0 ? innerHtml.slice(0, htmlNumIdx) : ''
-    const htmlInnerSuffix = htmlNumIdx >= 0 ? innerHtml.slice(htmlNumIdx + singleNum.length) : ''
-
-    const collapsedHtml = htmlPrefix + htmlInnerPrefix +
-      rangeStrs.join(delimiter) + htmlInnerSuffix + htmlSuffix
-
-    return { text: collapsedText, html: collapsedHtml }
+    return style.citation(plan, ctx)
   }
 
   // ── Author-date cite collapsing ──────────────────────────────────────────

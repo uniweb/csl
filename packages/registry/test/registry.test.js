@@ -641,14 +641,59 @@ describe('cite collapsing (citation-number)', () => {
     expect(cit.text).toBe('[1]')
   })
 
-  // A cite with a prefix or a suffix of its own is no number in a range, as one with a locator is
-  // not. ⛔ Its affixes were not rendered
+  // A cite with a suffix of its own is in no range; one with a prefix of its own may start one, as
+  // citeproc-js collapses them. ⛔ Its affixes were not rendered; then "[see 1,2,3]"
   it('does not collapse a cite with affixes, and renders them', () => {
     const items = ['x1', 'x2', 'x3'].map((id, i) => ({ id, type: 'article-journal', title: id, author: [{ family: id }], issued: { 'date-parts': [[2020 + i]] } }))
     const reg = createRegistry(style)
     reg.addItems(items)
     expect(reg.cite([{ id: 'x1' }, { id: 'x2', suffix: 'for details' }, { id: 'x3' }]).text).toBe('[1,2 for details,3]')
-    expect(reg.cite([{ id: 'x1', prefix: 'see' }, { id: 'x2' }, { id: 'x3' }]).text).toBe('[see 1,2,3]')
+    expect(reg.cite([{ id: 'x1', prefix: 'see' }, { id: 'x2' }, { id: 'x3' }]).text).toBe('[see 1–3]')
+  })
+
+  // A locator Vancouver does not render keeps no cite from a range. ⛔ "[1,2,3,4]"
+  it('collapses a cite whose locator the style does not render', () => {
+    const items = ['v1', 'v2', 'v3', 'v4'].map((id) => ({ id, type: 'book', title: id }))
+    const reg = createRegistry(style)
+    reg.addItems(items)
+    expect(reg.cite([{ id: 'v1' }, { id: 'v2', locator: '7' }, { id: 'v3' }, { id: 'v4' }]).text).toBe('[1\u20134]')
+  })
+})
+
+// The style renders the cites of a numeric citation, as citeproc-js collapses them: a range is its
+// first cite and its last apart by an en dash, each in its own affixes, and a cite in it renders its
+// number alone
+describe('cite collapsing (citation-number), each number in its own affixes', () => {
+  const affixed = () => compileStyle(`<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"><info><id/><title/><updated>2009-08-10T04:49:00+09:00</updated></info>
+<citation collapse="citation-number"><sort><key variable="citation-number"/></sort>
+<layout delimiter=", "><group prefix="[" suffix="]" delimiter=", "><text variable="citation-number"/><group delimiter=" "><label variable="locator" form="short"/><text variable="locator"/></group></group></layout></citation>
+<bibliography><layout><text variable="title"/></layout></bibliography></style>`)
+  const registry = async () => {
+    const reg = createRegistry(await affixed())
+    reg.addItems(['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, type: 'book', title: id })))
+    return reg
+  }
+
+  // ⛔ "[1–3, 5]": the number's affixes were taken for the layout's
+  it('keeps each number in its affixes', async () => {
+    const reg = await registry()
+    expect(reg.cite([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'e' }]).text).toBe('[1]\u2013[3], [5]')
+    expect(reg.cite([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'e' }]).html)
+      .toBe('<span class="csl-citation">[<span class="csl-citation-number">1</span>]\u2013[<span class="csl-citation-number">3</span>], [<span class="csl-citation-number">5</span>]</span>')
+  })
+
+  // ⛔ A cite with a locator kept the citation from collapsing: "[1], [2, p. 7], [3], [4], [5]"
+  it('leaves a cite that renders its locator out of a range, and collapses the others', async () => {
+    const reg = await registry()
+    expect(reg.cite([{ id: 'a' }, { id: 'b', locator: '7' }, { id: 'c' }, { id: 'd' }, { id: 'e' }]).text).toBe('[1], [2, p. 7], [3]\u2013[5]')
+    expect(reg.cite([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd', locator: '7' }, { id: 'e' }]).text).toBe('[1]\u2013[3], [4, p. 7], [5]')
+  })
+
+  // ⛔ "[1] etc, [2], [3], [4]", "[1], see [2], [3], [4], [5]"
+  it('starts a range after a cite with a suffix, and at one with a prefix', async () => {
+    const reg = await registry()
+    expect(reg.cite([{ id: 'a', suffix: 'etc' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]).text).toBe('[1] etc, [2]\u2013[4]')
+    expect(reg.cite([{ id: 'a' }, { id: 'b', prefix: 'see' }, { id: 'c' }, { id: 'd' }, { id: 'e' }]).text).toBe('[1], see [2]\u2013[5]')
   })
 })
 
