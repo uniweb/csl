@@ -30,6 +30,9 @@
  */
 export function formatNames(names, config = {}) {
   if (!names || !names.length) return ''
+  // A family name in double quotes is taken as written, without them, as citeproc-js reads it (it
+  // parses no particles out of it): "Dick Van Dyke" for "\"Van Dyke\"". ⛔ The quotes printed
+  names = names.map((name) => (/^".+"$/.test(name.family) ? { ...name, family: name.family.slice(1, -1) } : name))
 
   const {
     and,

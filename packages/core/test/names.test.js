@@ -206,6 +206,15 @@ describe('formatNames', () => {
   // The delimiter follows an inverted name only (CSL): with name-as-sort-order="first", "Doe, J., S.
   // Smith and T. Williams". An institution's name is not inverted. ⛔ After any name, with three
   // or more names or before "et al.", and after an institution's
+  // As citeproc-js reads it, a family name in double quotes is as written, without them.
+  // ⛔ 'Dick "Van Dyke"'
+  it('takes a family name in double quotes as written, without them', () => {
+    const names = [{ family: '"Van Dyke"', given: 'Dick' }]
+    expect(formatNames(names, {})).toBe('Dick Van Dyke')
+    expect(formatNames(names, { nameAsSortOrder: 'all' })).toBe('Van Dyke, Dick')
+    expect(formatNames([{ family: '"Doe', given: 'A' }], {})).toBe('A "Doe')
+  })
+
   it('after-inverted-name puts the delimiter after an inverted name only', () => {
     const doe = { family: 'Doe', given: 'John' }
     const roe = { family: 'Roe', given: 'Jane' }
