@@ -123,6 +123,12 @@ describe('localize: CSL 1.0.2 locale fallback', () => {
     expect(getTerm(L, 'open-inner-quote')).toBe("'")
     expect(getTerm(L, 'close-inner-quote')).toBe("'")
   })
+
+  // As a value's (readQuotes), and as citeproc-js prints a term: a style's own French term
+  it('sets a narrow no-break space before high punctuation in its terms', () => {
+    const L = localize({ version: 1, lang: 'fr-FR', terms: { retrieved: 'disponible sur :' } }, EN)
+    expect(getTerm(L, 'retrieved')).toBe('disponible sur\u202f:')
+  })
 })
 
 describe('labelTerm', () => {

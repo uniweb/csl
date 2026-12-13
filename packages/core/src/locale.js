@@ -23,6 +23,7 @@
  *
  * Terms are keyed "name" for the long form and "name:form" for the others.
  */
+import { narrowSpaces } from './markup.js'
 
 /** The locale pack format this code reads. */
 export const LOCALE_FORMAT = 1
@@ -326,7 +327,8 @@ function text(term) {
 /**
  * Terms with their straight apostrophes curly, as citeproc-js prints a term's ("à l’adresse", "opera
  * d’arte", "pagina’s", "інтерв’ю"), and a value's (readQuotes); not a quotation mark's own term,
- * which is a quote (he-IL's inner quotes). ⛔ "Disponible à l'adresse", "pagina's"
+ * which is a quote (he-IL's inner quotes). Their spaces before high punctuation narrow, as a
+ * value's (narrowSpaces): a style's "disponible sur\u202F:". ⛔ "Disponible à l'adresse", "pagina's"
  */
 function curly(terms) {
   const out = {}
@@ -335,7 +337,7 @@ function curly(terms) {
 }
 
 function curlyTerm(term) {
-  if (typeof term === 'string') return term.includes("'") ? term.replace(/'/g, '\u2019') : term
+  if (typeof term === 'string') return narrowSpaces(term.replace(/'/g, '\u2019'))
   if (!term || typeof term !== 'object') return term
   const out = {}
   for (const key in term) out[key] = curlyTerm(term[key])

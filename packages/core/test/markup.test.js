@@ -112,4 +112,13 @@ describe('readQuotes', () => {
     expect(stripFormatting(readQuotes('On "being", and time'))).toBe('On “being”, and time')
     expect(toHtml(readQuotes('On "being", and time'))).toBe('On “being”, and time')
   })
+
+  // As citeproc-js prints a value, in every locale: the mark does not start a line. ⛔ "Le Monde : un"
+  it('sets a narrow no-break space before high punctuation and inside guillemets', () => {
+    expect(readQuotes('Le Monde : un journal ; et quoi ? Rien !')).toBe('Le Monde\u202f: un journal\u202f; et quoi\u202f? Rien\u202f!')
+    expect(readQuotes('Site « exemple »')).toBe('Site «\u202fexemple\u202f»')
+    expect(readQuotes('"Quoi ?" dit-il')).toBe(`${Q[0]}Quoi\u202f?${Q[1]} dit-il`)
+    // Not where no space is, nor a no-break space already there
+    expect(readQuotes('Note: «déjà»\u00a0!')).toBe('Note: «déjà»\u00a0!')
+  })
 })

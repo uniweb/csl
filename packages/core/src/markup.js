@@ -22,6 +22,20 @@
  * readQuotes reads a value's quotations into the quotation tokens, U+E00E … U+E00F.
  */
 
+/**
+ * A space before a colon, a semicolon, a question or an exclamation mark or a closing guillemet,
+ * and after an opening guillemet, is a narrow no-break space (U+202F), as French sets them and
+ * citeproc-js prints a value, a name and a term, in every locale: "Le Monde\u202F: un journal",
+ * "«\u202FRien\u202F»", "Disponible sur\u202F: https://…". The mark does not start a line. Not
+ * in an affix or a delimiter, which citeproc-js prints as written. ⛔ "Le Monde : un journal"
+ *
+ * @param {string} str
+ * @returns {string}
+ */
+export function narrowSpaces(str) {
+  return str.replace(/ (?=[:;?!\u00bb])|(?<=\u00ab) /g, '\u202f')
+}
+
 /** The tags readMarkup reads: an element of its own, or a span, which its attributes say */
 const TAG = /<(\/?)(i|b|sc|sup|sub)>|<span(\s[^<>]*)?>|<\/span>/g
 
@@ -84,10 +98,14 @@ export function readMarkup(value) {
  * screen), and curly single quotes are left as written. Tags and tokens in the value are passed
  * over. ⛔ Quotes stayed as written: “A "Quoted" Phrase” for “A ‘Quoted’ Phrase”
  *
+ * Its spaces before high punctuation are narrow no-break spaces, as citeproc-js prints them
+ * (narrowSpaces).
+ *
  * @param {string} str - a value, read by readMarkup
  * @returns {string}
  */
 export function readQuotes(str) {
+  str = narrowSpaces(str)
   if (!/["'“”]/.test(str)) return str
   // The value's characters and the tags left in it, and the indexes of those that print: not a
   // tag, nor a token
