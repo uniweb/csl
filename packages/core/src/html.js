@@ -35,6 +35,14 @@ export function escapeHtml(str) {
  *   U+E010      = after a quotation's end, a period or a comma that follows it in the same text,
  *                 which punctuation-in-quote leaves where it is (readQuotes); it prints nothing
  *
+ * Display tokens (U+E011-E018), around an element of a bibliography's layout with CSL's display:
+ *   U+E011/E012 = block start/end           (<div class="csl-block">)
+ *   U+E013/E014 = left margin start/end     (<div class="csl-left-margin">)
+ *   U+E015/E016 = right inline start/end    (<div class="csl-right-inline">)
+ *   U+E017/E018 = indent start/end          (<div class="csl-indent">)
+ *   In text, each display is on a line of its own: a left margin and the right-inline after it
+ *   share one, apart by a space, and an indent's starts four spaces in
+ *
  * Semantic span tokens (U+E020-E022):
  *   U+E020 = semantic span start (followed by class name until U+E021)
  *   U+E021 = separator between class name and content
@@ -44,10 +52,17 @@ export function escapeHtml(str) {
  *   → stripFormatting: "My Book Title"
  *   → toHtml: '<span class="csl-title">My Book Title</span>'
  */
-const FMT_REGEX = /[\uE000-\uE010]/g
+const FMT_REGEX = /[\uE000-\uE018]/g
 /** Each formatting token's HTML, from U+E000 */
 const FMT_HTML = ['<i>', '</i>', '<b>', '</b>', '<span class="csl-sc">', '</span>', '<span class="csl-ul">', '</span>',
-  '<sup>', '</sup>', '<sub>', '</sub>', '<span class="csl-nodecor">', '</span>', '\u201c', '\u201d', '']
+  '<sup>', '</sup>', '<sub>', '</sub>', '<span class="csl-nodecor">', '</span>', '\u201c', '\u201d', '',
+  '<div class="csl-block">', '</div>', '<div class="csl-left-margin">', '</div>',
+  '<div class="csl-right-inline">', '</div>', '<div class="csl-indent">', '</div>']
+/** The tokens text sets aside, but a quotation's, which are its quotes */
+const TEXT_REGEX = /[\uE000-\uE010]/g
+/** A display's tokens, and a run of them with the spaces around it */
+const DISPLAY = /[\uE011-\uE018]/
+const DISPLAY_RUN = /\s*[\uE011-\uE018][\s\uE011-\uE018]*/g
 const SEM_OPEN_REGEX = /\uE020[^\uE021]*\uE021/g
 const SEM_CLOSE = /\uE022/g
 
@@ -59,10 +74,21 @@ const SEM_CLOSE = /\uE022/g
  */
 export function stripFormatting(str) {
   if (!str) return ''
-  return str
+  const text = str
     .replace(SEM_OPEN_REGEX, '')  // strip semantic open markers + class names
-    .replace(FMT_REGEX, (t) => (t > '\uE00D' ? FMT_HTML[t.charCodeAt(0) - 0xe000] : ''))  // strip font formatting tokens; a quotation's are its quotes
+    .replace(TEXT_REGEX, (t) => (t > '\uE00D' ? FMT_HTML[t.charCodeAt(0) - 0xe000] : ''))  // strip font formatting tokens; a quotation's are its quotes
     .replace(SEM_CLOSE, '')        // strip semantic close markers
+  return DISPLAY.test(text) ? lines(text) : text
+}
+
+/**
+ * A display's tokens in text, as its HTML's divs set it: each display on a line of its own, a left
+ * margin and the right-inline after it on one, apart by a space, and an indent's line four spaces in
+ */
+function lines(text) {
+  return text
+    .replace(DISPLAY_RUN, (run) => (run.includes('\uE017') ? '\n    ' : /^\s*\uE014\s*\uE015?\s*$/.test(run) ? ' ' : '\n'))
+    .replace(/^\n+|\s+$/g, '')
 }
 
 /**

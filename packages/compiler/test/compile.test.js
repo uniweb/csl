@@ -987,6 +987,49 @@ describe('quotations', () => {
   })
 })
 
+describe('display', () => {
+  const style = (bibliography) => compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Display</title><id>display</id></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  ${bibliography}
+</style>`)
+  const book = { type: 'book', title: 'A Book', author: [{ family: 'Doe', given: 'Jo' }], issued: { 'date-parts': [[1999]] } }
+
+  // An element of the bibliography's layout that display sets apart, as citeproc-js sets it: a div
+  // in HTML, a line of its own in text, the layout's suffix in the last. ⛔ Not read: an annotation
+  // ran on after its entry, "https://doi.org/10.1000/xyzThis is the annotation."
+  it('sets an element of the layout apart, in a div and on a line of its own', async () => {
+    const s = await style(`<bibliography><layout suffix=".">
+    <group display="block"><names variable="author"/></group>
+    <group display="left-margin"><date variable="issued"><date-part name="year"/></date></group>
+    <group display="right-inline"><text variable="title"/></group>
+    <choose><if variable="note"><text variable="note" display="indent"/></if></choose>
+  </layout></bibliography>`)
+    const entry = s.bibliography(book)
+    expect(entry.text).toBe('Jo Doe\n1999 A Book.')
+    expect(entry.html).toBe('<div class="csl-entry"><div class="csl-block"><span class="csl-author">Jo Doe</span></div>' +
+      '<div class="csl-left-margin"><span class="csl-issued">1999</span></div>' +
+      '<div class="csl-right-inline"><span class="csl-title">A Book</span>.</div></div>')
+    expect(s.bibliography({ ...book, note: 'A note' }).text).toBe('Jo Doe\n1999 A Book\n    A note.')
+  })
+
+  // The punctuation that starts a display goes before it, to what it follows, as citeproc-js moves
+  // it (Arctic's ". " before the link in its block), and a display inside another element, or with
+  // second-field-align, sets nothing apart, as citeproc-js reads it. ⛔ "A Book 45–67\n. https://…"
+  it('moves the punctuation at a display\'s start before it, and sets apart only the layout\'s own elements', async () => {
+    const s = await style(`<bibliography><layout>
+    <group delimiter=" "><text variable="title"/><group display="block"><text variable="page"/></group></group>
+    <group display="block"><text variable="URL" prefix=". "/></group>
+  </layout></bibliography>`)
+    expect(s.bibliography({ ...book, page: '45-67', URL: 'https://example.org' }).text).toBe('A Book 45–67.\nhttps://example.org')
+    const sfa = await style(`<bibliography second-field-align="flush"><layout>
+    <text variable="citation-number" prefix="[" suffix="]"/><text variable="title" display="block"/>
+  </layout></bibliography>`)
+    expect(sfa.bibliography({ ...book, 'citation-number': 1 }).text).toBe('[1] A Book')
+  })
+})
+
 describe('a number\'s text case', () => {
   // As it renders, in its locale's language (CSL). ⛔ It was dropped: "xxiii" for <number
   // form="roman" text-case="uppercase"/> (the suite's textcase_UppercaseNumber)

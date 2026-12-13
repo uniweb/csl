@@ -89,9 +89,10 @@ export function generate(ast, locale, options = {}) {
     body.push('')
   }
 
-  // The punctuation where elements meet, in an entry and a citation (PUNCTUATION)
+  // The punctuation where elements meet, in an entry and a citation (PUNCTUATION), and at a
+  // display's edges where the style sets one apart (DISPLAY_EDGES)
   if (ctx.reach.punctuation) {
-    body.push(PUNCTUATION)
+    body.push(ctx.reach.display ? PUNCTUATION.replace('  // DISPLAY_EDGES\n', DISPLAY_EDGES) : PUNCTUATION.replace('  // DISPLAY_EDGES\n', ''))
     body.push('')
   }
 
@@ -424,6 +425,7 @@ const PUNCTUATION = `function _normalizePunctuation(str, L) {
   // close (U+E022), or its open, which carries the span's class (U+E020 class U+E021); F, any run
   const T = '[\\uE000-\\uE00F\\uE022]|\\uE020[^\\uE021]*\\uE021'
   const F = '(?:' + T + ')*'
+  // DISPLAY_EDGES
   // The locale's punctuation-in-quote: the periods and commas after a quotation's close (U+E00F)
   // move inside it, a mark twice in a row once, as citeproc-js merges them (Frontiers' title suffix
   // and delimiter, \`“A”, , in\` is \`“A,” in\`: ⛔ \`“A,”, in\`). One that then follows the quote's own
@@ -468,6 +470,21 @@ const PUNCTUATION = `function _normalizePunctuation(str, L) {
     .replace(new RegExp(' +(' + F + ')$'), '$1')
     .trim()
 }`
+
+/**
+ * Generated code, in _normalizePunctuation, for a display's edges (U+E011-E018, see display): no
+ * space at one, through the tokens there, as its div and its line in text set it apart; the
+ * punctuation that starts one goes before it, to what it follows, and the punctuation after its end
+ * inside it, the layout's suffix in the last, as citeproc-js moves them. ⛔ Arctic's link, in a
+ * block after the entry with a prefix ". ", printed its period first on the link's line
+ */
+const DISPLAY_EDGES = `  if (/[\\uE011-\\uE018]/.test(str)) {
+    str = str
+      .replace(new RegExp('(?: |' + T + ')*[\\uE011-\\uE018](?: |' + T + ')*', 'g'), (m) => m.replace(/ /g, ''))
+      .replace(new RegExp('([\\uE011\\uE013\\uE015\\uE017]' + F + ')([.,;:]+) *', 'g'), '$2$1')
+      .replace(new RegExp('([\\uE012\\uE014\\uE016\\uE018]' + F + ')([.,;:]+) *', 'g'), '$2$1')
+  }
+`
 
 /**
  * Generated code for a cite's names, in a citation that groups its cites (CSL cite grouping): the
@@ -622,9 +639,12 @@ function generateBibliography(bibNode, ctx) {
   if (!bibNode.layout) return 'export function bibliography(item, ctx = {}) { return { text: "", html: "", parts: {}, links: {} } }'
 
   const layout = bibNode.layout
-  const body = generateChildren(layout.children, ctx, '  ')
-  const delimiter = layout.delimiter ? JSON.stringify(layout.delimiter) : '""'
   const secondFieldAlign = bibNode.secondFieldAlign
+  // display, but where second-field-align sets the first element apart, as citeproc-js has it
+  ctx.layout = !secondFieldAlign
+  const body = generateChildren(layout.children, ctx, '  ')
+  ctx.layout = false
+  const delimiter = layout.delimiter ? JSON.stringify(layout.delimiter) : '""'
 
   const sortCode = bibNode.sort ? generateSortFunction(bibNode.sort, 'bibliographySort', 'SORT_KEYS', 'BIB_NAME_OPTS') : ''
 
@@ -841,6 +861,16 @@ function generateChildren(children, ctx, indent) {
 // ── Element generation ───────────────────────────────────────────────────────
 
 function generateElement(node, ctx, indent) {
+  // An element of the bibliography's layout, or of a <choose> in it, is the one display sets apart
+  // (ctx.layout): not one inside another, as citeproc-js reads it
+  const layout = ctx.layout
+  if (node.type !== 'choose') ctx.layout = false
+  const result = generateElementOf(node, ctx, indent)
+  ctx.layout = layout
+  return layout && Object.hasOwn(DISPLAY, node.display ?? '') ? display(result, node.display, ctx, indent) : result
+}
+
+function generateElementOf(node, ctx, indent) {
   switch (node.type) {
     case 'text': return generateTextElement(node, ctx, indent)
     case 'number': return generateNumberElement(node, ctx, indent)
@@ -851,6 +881,29 @@ function generateElement(node, ctx, indent) {
     case 'date': return generateDateElement(node, ctx, indent)
     default: return { code: '', expr: "''" }
   }
+}
+
+// Each display's tokens (U+E011-E018): core's toHtml sets them as citeproc-js's divs, and
+// stripFormatting each on a line of its own
+const DISPLAY = {
+  block: ['\\uE011', '\\uE012'],
+  'left-margin': ['\\uE013', '\\uE014'],
+  'right-inline': ['\\uE015', '\\uE016'],
+  indent: ['\\uE017', '\\uE018'],
+}
+
+/**
+ * An element that CSL's display sets apart, in its tokens, affixes and all, as citeproc-js wraps
+ * it. ⛔ Not read: an annotated bibliography's note ran on after its entry, "https://doi.org/
+ * 10.1000/xyzThis is the annotation.", and a heading's names before the year, "Jones, Bob 2019A
+ * book of things"
+ */
+function display(result, kind, ctx, indent) {
+  ctx.reach.display = true
+  const d = ctx.freshVar('_d')
+  const [open, close] = DISPLAY[kind]
+  const code = [result.code, `${indent}const ${d} = ${result.expr}`].filter(Boolean).join('\n')
+  return { code, expr: `(${d} && '${open}' + ${d} + '${close}')` }
 }
 
 // ── Ranges ───────────────────────────────────────────────────────────────────

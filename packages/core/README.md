@@ -244,6 +244,13 @@ Convert internal formatting tokens to semantic HTML. Also auto-links DOIs and UR
 
 Remove all formatting tokens for clean plain text output.
 
+An element that CSL's `display` sets apart (a compiled style's display tokens) is on a line of its own, as `toHtml`'s divs set it: a block (`csl-block`), a left margin (`csl-left-margin`) with the right-inline after it (`csl-right-inline`) apart by a space, and an indent (`csl-indent`) four spaces in:
+
+```javascript
+stripFormatting(entry)  // "Doe, Jo\n1999 A Book."  (a block, then a left margin and its right-inline)
+toHtml(entry)           // '<div class="csl-block">Doe, Jo</div><div class="csl-left-margin">1999</div><div class="csl-right-inline">A Book.</div>'
+```
+
 #### `readMarkup(str)`
 
 Read a CSL-JSON value as text (`''` for none, a number as its digits), and the rich-text markup it may carry, as Zotero writes it and citeproc-js reads it, as formatting tokens. Compiled styles read every `<text variable>` value through it, so a title's markup is HTML in `html` and out of `text`:

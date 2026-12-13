@@ -40,6 +40,14 @@ describe('stripFormatting', () => {
     const input = '\uE020container-title\uE021\uE000Nature\uE001\uE022'
     expect(stripFormatting(input)).toBe('Nature')
   })
+
+  // A display (U+E011-E018) on a line of its own: a block, a left margin with the right-inline after
+  // it, apart by a space, an indent four spaces in. ⛔ Not read: "Doe1999A title."
+  it('sets each display on a line of its own', () => {
+    expect(stripFormatting('\uE011Doe\uE012\uE0131999\uE014\uE015A title.\uE016')).toBe('Doe\n1999 A title.')
+    expect(stripFormatting('A book.\uE011\uE020note\uE021A note.\uE022\uE012')).toBe('A book.\nA note.')
+    expect(stripFormatting('A book (2000)\uE017An abstract.\uE018')).toBe('A book (2000)\n    An abstract.')
+  })
 })
 
 describe('toHtml', () => {
@@ -104,6 +112,13 @@ describe('toHtml', () => {
   it('auto-links bare DOIs with doi: space prefix', () => {
     const html = toHtml('doi: 10.1038/nn.2024')
     expect(html).toContain('<a class="csl-doi" href="https://doi.org/10.1038/nn.2024">')
+  })
+
+  it('converts display tokens to citeproc-js\'s divs', () => {
+    expect(toHtml('\uE011Doe\uE012\uE0131999\uE014\uE015A title.\uE016')).toBe(
+      '<div class="csl-block">Doe</div><div class="csl-left-margin">1999</div><div class="csl-right-inline">A title.</div>')
+    expect(toHtml('A book. https://example.org/a\uE017An abstract.\uE018')).toBe(
+      'A book. <a class="csl-url" href="https://example.org/a">https://example.org/a</a><div class="csl-indent">An abstract.</div>')
   })
 
   it('does not double-link DOIs', () => {
