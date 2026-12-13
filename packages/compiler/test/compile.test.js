@@ -918,6 +918,26 @@ describe('quotations', () => {
   })
 })
 
+describe('a date\'s text case and formatting', () => {
+  // A date part's, inside its affixes, the style's over its locale's, and the date's own (CSL).
+  // ⛔ All were dropped: "Dec. 2005" for the locale's uppercase month, ABNT's "1 Mar. 2024"
+  it('renders a part\'s and the date\'s', async () => {
+    const s = await compileAndEval(`<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Date parts</title><id>date-parts</id></info>
+  <locale><date form="text"><date-part name="day" suffix=" "/><date-part name="month" suffix=" " text-case="uppercase"/><date-part name="year"/></date></locale>
+  <citation><layout>
+    <date variable="issued"><date-part name="day" suffix=" " font-weight="bold"/><date-part name="month" form="short" text-case="lowercase" prefix="(" suffix=") "/><date-part name="year" font-style="italic"/></date>
+    <date variable="issued" form="text" date-parts="year-month" prefix=" / "><date-part name="month" form="short"/></date>
+    <date variable="accessed" text-case="uppercase" prefix=" / "><date-part name="month" suffix=" "/><date-part name="year"/></date>
+  </layout></citation>
+</style>`)
+    const r = s.citation([{ item: { type: 'book', issued: { 'date-parts': [[2005, 12, 15]] }, accessed: { 'date-parts': [[2024, 3, 1]] } } }])
+    expect(r.text).toBe('15 (dec.) 2005 / DEC. 2005 / MARCH 2024')
+    expect(r.html).toContain('<b>15</b> (dec.) <i>2005</i>')
+  })
+})
+
 describe('a type test', () => {
   // The item has one of the types, whatever the match, as citeproc-js reads it (no item has two).
   // ⛔ Under match="all" each type was a test of its own: ASA's <if type="book dataset"

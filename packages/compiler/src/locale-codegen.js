@@ -17,7 +17,7 @@
  * per pack in a WeakMap).
  */
 import { mergeLayers, LOCALE_FORMAT } from '@citestyle/core'
-import { loadEnglishLayer } from './locale-data.js'
+import { loadEnglishLayer, PART_STYLE } from './locale-data.js'
 
 /** The terms a cite's locator label can name (CSL 1.0.2's locator types, and the older "number"). */
 export const LOCATOR_TERMS = [
@@ -229,6 +229,7 @@ export function dateSpec(node) {
     if (dp.suffix) part.suffix = dp.suffix
     if (dp.rangeDelimiter != null) part.rangeDelimiter = dp.rangeDelimiter
     if (dp.stripPeriods) part.stripPeriods = true
+    for (const [, key] of PART_STYLE) if (dp[key]) part[key] = dp[key]
     return part
   })
   if (parts.length) spec.parts = parts

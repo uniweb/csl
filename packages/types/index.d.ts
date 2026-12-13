@@ -572,6 +572,13 @@ export interface DateFormatConfig {
     suffix?: string
     rangeDelimiter?: string
     stripPeriods?: boolean
+    /** The part's text case and formatting, inside its affixes, as CSL's attributes give them */
+    textCase?: string
+    fontStyle?: string
+    fontWeight?: string
+    fontVariant?: string
+    textDecoration?: string
+    verticalAlign?: string
   }>
   monthTerms?: Record<string, string>
   seasonTerms?: Record<string, string>

@@ -1,4 +1,5 @@
 import { getTerm, dayOrdinal } from './locale.js'
+import { applyTextCase } from './text.js'
 
 /**
  * Date formatting engine.
@@ -8,8 +9,8 @@ import { getTerm, dayOrdinal } from './locale.js'
  *
  * @param {import('@citestyle/types').CslDate} date
  * @param {object} config - Style-specific config baked in by compiler
- * @param {Array<{name: string, form?: string, prefix?: string, suffix?: string, rangeDelimiter?: string, stripPeriods?: boolean}>} [config.dateParts]
- *   - Date parts to render, in order
+ * @param {Array<{name: string, form?: string, prefix?: string, suffix?: string, rangeDelimiter?: string, stripPeriods?: boolean, textCase?: string, fontStyle?: string, fontWeight?: string, fontVariant?: string, textDecoration?: string, verticalAlign?: string}>} [config.dateParts]
+ *   - Date parts to render, in order, each with its CSL attributes
  * @param {object} [config.monthTerms] - Locale month terms { '1': 'January', ... }
  * @param {object} [config.seasonTerms] - Locale season terms { '1': 'Spring', ... }
  * @param {string} [config.delimiter] - Between the rendered parts (a localized date format's own)
@@ -95,7 +96,7 @@ export function formatDate(date, config = {}, yearSuffix) {
   const items = []
   let run
   for (const cfg of dateParts) {
-    const val = formatDatePart(cfg, start, terms)
+    const val = styledPart(cfg, start, terms)
     if (val === '') continue
     if (!ranged.includes(cfg.name)) {
       items.push((cfg.prefix || '') + withSuffix(cfg, val) + (cfg.suffix || ''))
@@ -103,7 +104,7 @@ export function formatDate(date, config = {}, yearSuffix) {
     }
     if (!run) items.push(run = { start: [], end: [] })
     run.start.push([cfg, val])
-    const val2 = +end.year ? formatDatePart(cfg, end, terms) : ''
+    const val2 = +end.year ? styledPart(cfg, end, terms) : ''
     if (val2) run.end.push([cfg, val2])
   }
   if (run) {
@@ -117,6 +118,29 @@ export function formatDate(date, config = {}, yearSuffix) {
 }
 
 const DATE_PARTS = ['year', 'month', 'day']
+
+// A date part with its text case and its formatting, inside its affixes (CSL): ABNT's lowercase
+// month, "1 mar. 2024" in English too. ⛔ Both were dropped, a style's and its locale's
+function styledPart(cfg, vals, terms) {
+  let val = formatDatePart(cfg, vals, terms)
+  if (!val) return val
+  if (cfg.textCase) val = applyTextCase(val, cfg.textCase, terms.locale?.lang)
+  FORMATS.forEach(([key, value], i) => {
+    if (cfg[key] === value) val = String.fromCharCode(0xe000 + 2 * i) + val + String.fromCharCode(0xe001 + 2 * i)
+  })
+  return val
+}
+
+// A part's formatting, in the order a style's elements take it, each with its pair of formatting
+// tokens from U+E000 on: italic's U+E000 and U+E001, to a subscript's U+E00A and U+E00B
+const FORMATS = [
+  ['fontStyle', 'italic'],
+  ['fontWeight', 'bold'],
+  ['fontVariant', 'small-caps'],
+  ['textDecoration', 'underline'],
+  ['verticalAlign', 'sup'],
+  ['verticalAlign', 'sub'],
+]
 
 function number(v) {
   return parseInt(v, 10) || undefined

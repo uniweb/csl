@@ -1354,7 +1354,8 @@ function generateDateElement(node, ctx, indent) {
   }
   const code = (read.code ? read.code + '\n' : '') + `${indent}const ${v} = _var(ctx, ${accessor} ? ${value} : '')`
 
-  let expr = v
+  // The date's text case, in the language of the locale it formats in. ⛔ It was dropped
+  let expr = node.textCase ? `applyTextCase(${v}, ${JSON.stringify(node.textCase)}, ctx._L.lang)` : v
   expr = applyFormatting(expr, node, ctx)
   expr = applyAffixes(expr, node)
   if (variable) {

@@ -186,6 +186,16 @@ function termText(el) {
   return /[\r\n]/.test(text) ? text.trim() : text
 }
 
+// A date part's text case and formatting, as core's formatDate reads them
+export const PART_STYLE = [
+  ['text-case', 'textCase'],
+  ['font-style', 'fontStyle'],
+  ['font-weight', 'fontWeight'],
+  ['font-variant', 'fontVariant'],
+  ['text-decoration', 'textDecoration'],
+  ['vertical-align', 'verticalAlign'],
+]
+
 function readDateFormat(dateEl) {
   const format = { parts: [] }
   const delimiter = attr(dateEl, 'delimiter')
@@ -202,6 +212,10 @@ function readDateFormat(dateEl) {
     const rangeDelimiter = attr(child, 'range-delimiter')
     if (rangeDelimiter != null) part.rangeDelimiter = rangeDelimiter
     if (attr(child, 'strip-periods') === 'true') part.stripPeriods = true
+    for (const [name, key] of PART_STYLE) {
+      const value = attr(child, name)
+      if (value) part[key] = value
+    }
     format.parts.push(part)
   }
   return format
