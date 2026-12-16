@@ -112,12 +112,21 @@ Parse a BibTeX string into CSL-JSON items.
 - Month abbreviations (`jan`–`dec`)
 - Name parsing with particles (`von`, `de`, `de la`) and suffixes (`Jr.`, `III`)
 - Corporate/institutional authors via double braces: `{{World Health Organization}}`
-- biblatex's fields, as Zotero, Better BibTeX and JabRef write them: `journaltitle`, `date` (ISO 8601, or a range `2020/2021`; `year` and `month` where they are given), `urldate`, `location`, `shorttitle`, `shortjournal`
+- biblatex's fields, as Zotero, Better BibTeX and JabRef write them: `journaltitle`, `urldate`, `location`, `shorttitle`, `shortjournal`
+- biblatex's dates, as Biber reads them: `date`, `urldate`, `origdate` (`original-date`) and `eventdate` (`event-date`), in ISO 8601-2 with what EDTF adds:
+  - `2024-05-12`, with any time after it left out, and ranges such as `2020/2021`
+  - open ranges: `1988/..` and `1988/` print "1988–". CSL-JSON can't express a range with no start, so `../1988` gives its end alone
+  - approximate or uncertain dates (`1034~`, `1565?`), read as `circa`
+  - seasons (`2003-21`), as CSL's months 13–16
+  - unspecified digits: `199X` is the range 1990–1999
+  - years before 1 AD: ISO 8601 has a year 0 (1 BC), so `-0043` is 44 BC (`-44` in CSL-JSON)
+
+  `date` takes precedence over BibTeX's `year` and `month`, as in Biber. The `month` still supplies the month when the `date` gives only a year. A date Biber can't read is ignored, and `year` and `month` are used instead
 - The language the work is in, from `language`, else biblatex's `langid` (where Better BibTeX writes a Zotero item's), as a BCP 47 code where it is a name babel or polyglossia knows: `english` is `en`, `american` `en-US`, `british` `en-GB`, `ngerman` and `langgerman` `de`, `french` `fr`. A style title-cases an English item's titles only (CSL 1.0.2) and reads the language by its first two letters, as citeproc-js does, so `american` as written would not be English. Any other value is kept as written
 
 ### `exportBibtex(items) → string`
 
-Serialize CSL-JSON items to BibTeX. Produces clean output with en-dash page ranges (`--`) and proper name formatting. A short title is written as `shorttitle`, a journal's abbreviation as `shortjournal` and an access date as `urldate`.
+Serialize CSL-JSON items to BibTeX. Produces clean output with en-dash page ranges (`--`) and proper name formatting. A short title is written as `shorttitle`, a journal's abbreviation as `shortjournal`. The access date, the original's date and the event's are written as biblatex's `urldate`, `origdate` and `eventdate`. The date is written as `year` and `month`. When it holds more than those can (a day, a range, `circa`, a season), biblatex's `date` is written as well. Biber reads the `date` over `year` and `month`, and so does `parseBibtex`, so the date comes back whole. A literal or raw date isn't written.
 
 ### `convertLatex(str) → string`
 

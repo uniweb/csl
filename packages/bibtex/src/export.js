@@ -77,6 +77,36 @@ function wrapBraces(str) {
   return `{${str}}`
 }
 
+// ── Dates ───────────────────────────────────────────────────────────────────
+
+/**
+ * A CSL-JSON date as biblatex writes one, ISO 8601-2 as parseBibtex reads it: "2019-06-14", a range
+ * "2020/2021", one with no end "1988/..", "~" after an approximate date, a season as EDTF's 21 to
+ * 24, and a year before 1 AD in ISO 8601's astronomical years (44 BC is -0043). Null for a date
+ * with no date-parts: a literal or a raw date.
+ *
+ * @param {object} [date] - CSL-JSON date
+ * @returns {string|null}
+ */
+function isoDate(date) {
+  const parts = date?.['date-parts']
+  if (!parts?.[0]?.[0]) return null
+  const circa = date.circa ? '~' : ''
+  const side = (dp) => {
+    const [y, m, d] = dp.map((p) => parseInt(p, 10))
+    if (!y) return '..'
+    const year = y < 0 ? y + 1 : y
+    let iso = Math.abs(year) > 9999 ? `Y${year}` : (year < 0 ? '-' : '') + String(Math.abs(year)).padStart(4, '0')
+    if (m >= 13 && m <= 24) iso += `-${21 + ((m - 13) % 4)}`
+    else if (m >= 1 && m <= 12) {
+      iso += `-${String(m).padStart(2, '0')}`
+      if (d >= 1 && d <= 31) iso += `-${String(d).padStart(2, '0')}`
+    }
+    return iso + circa
+  }
+  return parts.slice(0, 2).map(side).join('/')
+}
+
 // ── Generate citation key ───────────────────────────────────────────────────
 
 function generateKey(item) {
@@ -141,20 +171,24 @@ export function exportBibtex(items) {
       fields.push(['shortjournal', wrapBraces(escapeValue(item['container-title-short']))])
     }
 
-    // Date
+    // Date: BibTeX's year and month, and biblatex's date where it says more than they do (a day,
+    // a range, circa, a season), which Biber reads over them: it comes back whole when parsed.
+    // ⛔ The day was dropped
     const dateParts = item.issued?.['date-parts']?.[0]
     if (dateParts) {
       if (dateParts[0]) fields.push(['year', wrapBraces(String(dateParts[0]))])
       if (dateParts[1] && dateParts[1] >= 1 && dateParts[1] <= 12) {
         fields.push(['month', MONTH_NAMES[dateParts[1] - 1]])
       }
+      const iso = isoDate(item.issued)
+      if (iso && !/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(iso)) fields.push(['date', wrapBraces(iso)])
     }
 
-    // Access date → urldate, as ISO 8601
-    const accessed = item.accessed?.['date-parts']?.[0]
-    if (accessed?.[0]) {
-      const iso = [String(accessed[0]), ...accessed.slice(1, 3).map((p) => String(p).padStart(2, '0'))].join('-')
-      fields.push(['urldate', wrapBraces(iso)])
+    // biblatex's other dates, as it writes them: the access date (urldate), the original's date
+    // (origdate) and the event's (eventdate)
+    for (const [variable, field] of [['accessed', 'urldate'], ['original-date', 'origdate'], ['event-date', 'eventdate']]) {
+      const iso = isoDate(item[variable])
+      if (iso) fields.push([field, wrapBraces(iso)])
     }
 
     // Simple fields

@@ -526,15 +526,74 @@ function clean(obj) {
 // ── BibTeX → CSL-JSON field mapping ─────────────────────────────────────────
 
 /**
- * A biblatex date (date, urldate): ISO 8601, "2024", "2024-05", "2024-05-12" (a time after it is
- * left out), or a range of two, "2020/2021".
+ * A biblatex date (date, urldate, origdate, eventdate) as a CSL-JSON date, read as Biber reads it:
+ * ISO 8601-2, with what EDTF adds. Null when it is not one, as Biber ignores it.
+ *
+ *   2024, 2024-05, 2024-05-12   a date, a time after it left out ("2024-05-12T09:12:33Z")
+ *   2020/2021                   a range
+ *   1988/.., 1988/              a range with no end, "1988–": an end year 0, core's open range
+ *   ../1988, /1988              a range with no start: its end alone (CSL-JSON has no such range)
+ *   1034~, 1565?, 1565%         approximate or uncertain: circa, as citeproc-js reads "1565?"
+ *   2003-21 … 2003-24           a season, spring to winter: CSL's month 13 to 16; a hemisphere's
+ *                               (25 to 32) the same; a quarter and the like (33 to 41), the year
+ *   199X, 19XX                  a decade, a century: the range 1990/1999, 1900/1999; 1999-XX and
+ *                               1999-01-XX, the parts given
+ *   -0043, 0000, Y17000002      ISO 8601's years are astronomical, with a year 0 (1 BC), and
+ *                               CSL-JSON's have none: -0043 is 44 BC, -44, as biblatex prints it.
+ *                               A Y comes before a year of more than four digits
+ *
+ * A month or a day out of its range makes it no date, as in Biber; one of a single digit is read.
  */
 function parseIsoDate(str) {
-  const dates = String(str).split('/').map((s) => /^\s*(-?\d{1,4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/.exec(s))
-  if (!dates[0]) return null
-  const parts = dates.filter(Boolean).slice(0, 2)
-    .map((m) => m.slice(1).filter((p) => p != null).map((p) => parseInt(p, 10)))
-  return { 'date-parts': parts }
+  const text = String(str).trim()
+  const sides = text.replace(/[?~%]/g, '').split('/').map((s) => s.trim())
+  if (sides.length > 2) return null
+  const [start, end] = sides.map((s) => (s === '' || s === '..' ? 'open' : isoSide(s)))
+  if (!start || (sides.length > 1 && !end)) return null
+  let parts
+  if (start === 'open') {
+    if (!end || end === 'open') return null
+    parts = [end.to]
+  } else if (end === 'open') {
+    parts = [start.from, [0]]
+  } else if (end) {
+    parts = [start.from, end.to]
+  } else {
+    parts = start.from === start.to ? [start.from] : [start.from, start.to]
+  }
+  const date = { 'date-parts': parts }
+  if (/[?~%]/.test(text)) date.circa = true
+  return date
+}
+
+// One side of a biblatex date: its first and last date-parts, the same but for a decade or a
+// century written with X's ("199X"), or null when it is not a date
+function isoSide(s) {
+  const m = /^(Y-?\d+|-?[\dX]{1,4})(?:-(\d\d?|XX)(?:-(\d\d?|XX))?)?(?:T.*|\s+\d\d?:\d\d.*)?$/.exec(s)
+  if (!m) return null
+  const [, y, month, day] = m
+  // An astronomical year as CSL-JSON's: 0 is 1 BC
+  const year = (v) => {
+    const n = parseInt(v.replace(/^Y/, ''), 10)
+    return n > 0 ? n : n - 1
+  }
+  if (y.includes('X')) {
+    if (!/^\d+X+$/.test(y) || y.length !== 4) return null
+    return { from: [year(y.replace(/X/g, '0'))], to: [year(y.replace(/X/g, '9'))] }
+  }
+  const parts = [year(y)]
+  const side = { from: parts, to: parts }
+  if (month == null || month === 'XX') return side
+  let mo = parseInt(month, 10)
+  if (mo >= 33 && mo <= 41) return day == null ? side : null
+  if (mo >= 21 && mo <= 32) mo = 13 + ((mo - 21) % 4)
+  else if (!(mo >= 1 && mo <= 12)) return null
+  parts.push(mo)
+  if (day == null || day === 'XX') return side
+  const d = parseInt(day, 10)
+  if (mo > 12 || !(d >= 1 && d <= 31)) return null
+  parts.push(d)
+  return side
 }
 
 function convertToCSL(entry) {
@@ -566,22 +625,27 @@ function convertToCSL(entry) {
   else if (fields.booktitle) item['container-title'] = convertLatex(fields.booktitle)
   if (fields.shortjournal) item['container-title-short'] = convertLatex(fields.shortjournal)
 
-  // Date: year and month, or biblatex's date. ⛔ A biblatex entry, dated by its date alone, had none
+  // Date: biblatex's date, as Biber reads it, over BibTeX's year and month. The month fills in a
+  // date given as a year alone, as Biber has it: date = {2019} and month = jun is June 2019.
+  // ⛔ The year and the month came first: year = {2019} and date = {2019-06-14} was 2019
+  const date = fields.date != null ? parseIsoDate(fields.date) : null
   const year = fields.year ? parseInt(fields.year, 10) : null
   const month = fields.month != null ? parseMonth(fields.month) : null
-  if (year) {
+  if (date) {
+    const parts = date['date-parts']
+    if (month && parts.length === 1 && parts[0].length === 1) parts[0].push(month)
+    item.issued = date
+  } else if (year) {
     const dateParts = [year]
     if (month) dateParts.push(month)
     item.issued = { 'date-parts': [dateParts] }
-  } else if (fields.date) {
-    const issued = parseIsoDate(fields.date)
-    if (issued) item.issued = issued
   }
 
-  // Access date (biblatex's urldate, as Zotero writes it in BibTeX too)
-  if (fields.urldate) {
-    const accessed = parseIsoDate(fields.urldate)
-    if (accessed) item.accessed = accessed
+  // biblatex's other dates, read as its date is: the access date (urldate, as Zotero writes it in
+  // BibTeX too), the original's date and the event's. ⛔ origdate and eventdate were dropped
+  for (const [field, variable] of [['urldate', 'accessed'], ['origdate', 'original-date'], ['eventdate', 'event-date']]) {
+    const value = fields[field] != null ? parseIsoDate(fields[field]) : null
+    if (value) item[variable] = value
   }
 
   // Simple string fields

@@ -317,8 +317,77 @@ describe('parseBibtex', () => {
     expect(article.accessed).toEqual({ 'date-parts': [[2025, 1, 15]] })
     expect(article['publisher-place']).toBe('Berlin')
     expect(range.issued).toEqual({ 'date-parts': [[2020], [2021]] })
-    // BibTeX's year, where there is one
-    expect(both.issued).toEqual({ 'date-parts': [[2023]] })
+    // biblatex's date over BibTeX's year, as Biber reads them
+    expect(both.issued).toEqual({ 'date-parts': [[2024, 5]] })
+  })
+
+  // Biber sets the year, the month and the day from the date, over BibTeX's year and month (its
+  // tests L11 and L12), and the month fills in a date given as a year alone. ⛔ The year and the
+  // month came first: year = {2019} and date = {2019-06-14} was 2019
+  it("reads biblatex's date over BibTeX's year and month", () => {
+    const [both, l11, l12, yearOnly, legacy, notADate, reprint] = parseBibtex(`
+    @article{both, title = {T}, year = {2019}, date = {2019-06-14}}
+    @book{L11, title = {T}, date = {1996-01-01}, year = {1998}}
+    @article{L12, title = {T}, date = {1996-01-01}, month = {02}}
+    @article{yearOnly, title = {T}, date = {2019}, month = jun}
+    @article{legacy, title = {T}, year = {2019}, month = jun}
+    @article{notADate, title = {T}, date = {forthcoming}, year = {2020}}
+    @article{reprint, title = {T}, date = {2019 (reprint)}, year = {2020}}`)
+    expect(both.issued).toEqual({ 'date-parts': [[2019, 6, 14]] })
+    expect(l11.issued).toEqual({ 'date-parts': [[1996, 1, 1]] })
+    expect(l12.issued).toEqual({ 'date-parts': [[1996, 1, 1]] })
+    expect(yearOnly.issued).toEqual({ 'date-parts': [[2019, 6]] })
+    expect(legacy.issued).toEqual({ 'date-parts': [[2019, 6]] })
+    // A date Biber cannot read is ignored, and the year stands
+    expect(notADate.issued).toEqual({ 'date-parts': [[2020]] })
+    expect(reprint.issued).toEqual({ 'date-parts': [[2020]] })
+  })
+
+  // ISO 8601-2 with what EDTF adds, as Biber reads it (its tests' dates). ⛔ "199X" was the year 199,
+  // "-0043" 43 BC and "0000" the year 0; "1996/.." was 1996, with no dash; "1034~" and "1565?" were
+  // not approximate; "2002-32" was the month 32, which renders nothing; "/2004" and "Y17000002" were
+  // no date, and "1996-13-01" a date
+  it('reads the dates biblatex reads', () => {
+    const date = (value) => parseBibtex(`@article{k, title = {T}, date = {${value}}}`)[0].issued
+    // A time after the date is left out
+    expect(date('2016-01-19T14:20:00.000Z')).toEqual({ 'date-parts': [[2016, 1, 19]] })
+    expect(date('1995-03-30/1995-04-05')).toEqual({ 'date-parts': [[1995, 3, 30], [1995, 4, 5]] })
+    // A range with no end, "1996–"; one with no start, its end alone
+    expect(date('1996-01-01/..')).toEqual({ 'date-parts': [[1996, 1, 1], [0]] })
+    expect(date('1034/')).toEqual({ 'date-parts': [[1034], [0]] })
+    expect(date('../2004-01-01')).toEqual({ 'date-parts': [[2004, 1, 1]] })
+    expect(date('/2004-01-01')).toEqual({ 'date-parts': [[2004, 1, 1]] })
+    // Approximate, uncertain
+    expect(date('1034~')).toEqual({ 'date-parts': [[1034]], circa: true })
+    expect(date('1565?')).toEqual({ 'date-parts': [[1565]], circa: true })
+    expect(date('1487~/1490')).toEqual({ 'date-parts': [[1487], [1490]], circa: true })
+    // Seasons as CSL's months 13 to 16, a hemisphere's too; a quarter, the year
+    expect(date('2003-21')).toEqual({ 'date-parts': [[2003, 13]] })
+    expect(date('2002-23')).toEqual({ 'date-parts': [[2002, 15]] })
+    expect(date('2002-32')).toEqual({ 'date-parts': [[2002, 16]] })
+    expect(date('2002-33')).toEqual({ 'date-parts': [[2002]] })
+    // A decade, a century; an unspecified month or day, the parts given
+    expect(date('199X')).toEqual({ 'date-parts': [[1990], [1999]] })
+    expect(date('19XX')).toEqual({ 'date-parts': [[1900], [1999]] })
+    expect(date('1999-XX')).toEqual({ 'date-parts': [[1999]] })
+    expect(date('1999-01-XX')).toEqual({ 'date-parts': [[1999, 1]] })
+    // ISO 8601's year 0 is 1 BC: -0043 is 44 BC, CSL-JSON's -44, as biblatex prints it
+    expect(date('-0043-03-15')).toEqual({ 'date-parts': [[-44, 3, 15]] })
+    expect(date('0000')).toEqual({ 'date-parts': [[-1]] })
+    expect(date('0250-03-02')).toEqual({ 'date-parts': [[250, 3, 2]] })
+    expect(date('Y17000002')).toEqual({ 'date-parts': [[17000002]] })
+    // A month or a day out of its range is no date
+    expect(date('1996-13-01')).toBeUndefined()
+    expect(date('1996-10-35')).toBeUndefined()
+  })
+
+  // ⛔ origdate and eventdate were dropped
+  it("reads biblatex's other dates: urldate, origdate, eventdate", () => {
+    const [item] = parseBibtex(`@inproceedings{k, title = {T}, date = {2019},
+      urldate = {2025-01-15T09:12:33}, origdate = {1951}, eventdate = {2018-06-11/2018-06-14}}`)
+    expect(item.accessed).toEqual({ 'date-parts': [[2025, 1, 15]] })
+    expect(item['original-date']).toEqual({ 'date-parts': [[1951]] })
+    expect(item['event-date']).toEqual({ 'date-parts': [[2018, 6, 11], [2018, 6, 14]] })
   })
 
   // A language biblatex names as babel does, as a code: a style title-cases English items only, and
@@ -425,6 +494,42 @@ describe('exportBibtex', () => {
     expect(item['title-short']).toBe('A Long Title')
     expect(item['container-title-short']).toBe('J. Things')
     expect(item.accessed).toEqual({ 'date-parts': [[2025, 1, 5]] })
+  })
+
+  // A date with more than a year and a month also as biblatex's date, which Biber reads over them
+  // and parseBibtex too; the original's and the event's dates as biblatex's. ⛔ The day, a range's
+  // end and circa were dropped, and the original's and the event's dates
+  it('serializes a date whole, as biblatex writes it', () => {
+    const out = (issued, more = {}) => exportBibtex([{ id: 'k', type: 'book', title: 'T', issued, ...more }])
+    const day = out({ 'date-parts': [[2019, 6, 14]] })
+    expect(day).toContain('year = {2019}')
+    expect(day).toContain('month = jun')
+    expect(day).toContain('date = {2019-06-14}')
+    expect(out({ 'date-parts': [[2019, 6]] })).not.toContain('date =')
+    expect(out({ 'date-parts': [['2019']] })).not.toContain('date =')
+    expect(out({ 'date-parts': [[2020], [2021]] })).toContain('date = {2020/2021}')
+    expect(out({ 'date-parts': [[1996], [0]] })).toContain('date = {1996/..}')
+    expect(out({ 'date-parts': [[1034]], circa: true })).toContain('date = {1034~}')
+    expect(out({ 'date-parts': [[2003, 13]] })).toContain('date = {2003-21}')
+    expect(out({ 'date-parts': [[-44, 3, 15]] })).toContain('date = {-0043-03-15}')
+    // A literal date has none
+    expect(out({ literal: 'in press' })).not.toContain('date =')
+    const more = out({ 'date-parts': [[2019]] }, {
+      'original-date': { 'date-parts': [[1951]] },
+      'event-date': { 'date-parts': [[2018, 6, 11], [2018, 6, 14]] },
+    })
+    expect(more).toContain('origdate = {1951}')
+    expect(more).toContain('eventdate = {2018-06-11/2018-06-14}')
+  })
+
+  it('writes each date so that it comes back whole when parsed', () => {
+    for (const value of ['2019-06-14', '1996-01-01/..', '1988~/..', '-0043-03-15', '1034~', '2003-21', '199X', '0079', '0000', 'Y17000002']) {
+      const [item] = parseBibtex(`@book{k, title = {T}, date = {${value}}, urldate = {${value}}, origdate = {${value}}, eventdate = {${value}}}`)
+      const [again] = parseBibtex(exportBibtex([item]))
+      for (const variable of ['issued', 'accessed', 'original-date', 'event-date']) {
+        expect(again[variable], `${value}: ${variable}`).toEqual(item[variable])
+      }
+    }
   })
 })
 
