@@ -2,7 +2,7 @@
 
 **Compile citation styles, don't interpret them.**
 
-A build-time compiler that transforms standard [Citation Style Language](https://citationstyles.org/) (`.csl`) files into lightweight JavaScript modules. Get any of the 10,000+ community CSL styles in ~9-13KB with structured, web-native output — no runtime XML interpreter.
+A build-time compiler that transforms standard [Citation Style Language](https://citationstyles.org/) (`.csl`) files into lightweight JavaScript modules. Get any of the 10,000+ community CSL styles in 14-34KB, the shared core included, with structured, web-native output — no runtime XML interpreter.
 
 ```javascript
 import { createRegistry } from '@citestyle/registry'
@@ -95,7 +95,7 @@ This targets the medium where most academic content is consumed today: the web.
 npm install @citestyle/core @citestyle/registry @citestyle/styles
 ```
 
-`@citestyle/styles` ships the 10 most popular styles pre-compiled. For custom or less common styles, use the compiler.
+`@citestyle/styles` ships nine widely used styles pre-compiled. For custom or less common styles, use the compiler.
 
 ### Format a bibliography
 
