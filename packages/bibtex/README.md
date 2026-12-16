@@ -119,7 +119,7 @@ Parse a BibTeX string into CSL-JSON items.
   - approximate or uncertain dates (`1034~`, `1565?`), read as `circa`
   - seasons (`2003-21`), as CSL's months 13–16
   - unspecified digits: `199X` is the range 1990–1999
-  - years before 1 AD: ISO 8601 has a year 0 (1 BC), so `-0043` is 44 BC (`-44` in CSL-JSON)
+  - years before 1 AD: ISO 8601 has a year 0 (1 BC), so `-0043` is 44 BC (`-44` in CSL-JSON). BibTeX's `year` has no year 0: `year = {-43}` is 43 BC (`-43`). Biber gives it no era, so biblatex prints it as written
 
   `date` takes precedence over BibTeX's `year` and `month`, as in Biber. The `month` still supplies the month when the `date` gives only a year. A date Biber can't read is ignored, and `year` and `month` are used instead
 - The language the work is in, from `language`, else biblatex's `langid` (where Better BibTeX writes a Zotero item's), as a BCP 47 code where it is a name babel or polyglossia knows: `english` is `en`, `american` `en-US`, `british` `en-GB`, `ngerman` and `langgerman` `de`, `french` `fr`. A style title-cases an English item's titles only (CSL 1.0.2) and reads the language by its first two letters, as citeproc-js does, so `american` as written would not be English. Any other value is kept as written

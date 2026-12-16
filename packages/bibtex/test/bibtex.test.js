@@ -341,6 +341,10 @@ describe('parseBibtex', () => {
     // A date Biber cannot read is ignored, and the year stands
     expect(notADate.issued).toEqual({ 'date-parts': [[2020]] })
     expect(reprint.issued).toEqual({ 'date-parts': [[2020]] })
+    // BibTeX's year is a number as written, with no year 0: Biber gives it no era and biblatex prints
+    // it as written, where a date's years are astronomical. year = {-43} is 43 BC, date = {-0043} 44 BC
+    const [bc] = parseBibtex('@article{bc, title = {T}, year = {-43}}')
+    expect(bc.issued).toEqual({ 'date-parts': [[-43]] })
   })
 
   // ISO 8601-2 with what EDTF adds, as Biber reads it (its tests' dates). ⛔ "199X" was the year 199,
