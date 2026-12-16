@@ -151,18 +151,23 @@ function isVersionOnNpm(pkgName, version) {
 }
 
 /**
- * Get all dependency versions from the published npm package.
+ * Get all dependency versions from the published npm package, its devDependencies too: they are
+ * compared with the workspace deps, which count them (the locales are built with the compiler and
+ * core). ⛔ They were not read, so the locales' compiler and core were always "missing", and every
+ * release published the locales again, changed or not.
  */
 function getNpmDependencies(pkgName) {
   try {
     const result = exec(
-      `npm view ${pkgName} dependencies peerDependencies optionalDependencies --json 2>/dev/null`,
+      `npm view ${pkgName} dependencies devDependencies peerDependencies optionalDependencies --json 2>/dev/null`,
       { silent: true },
     )
     if (!result || result.trim() === '') return {}
     const parsed = JSON.parse(result)
-    if (parsed.dependencies || parsed.peerDependencies || parsed.optionalDependencies) {
+    // With more than one of the fields, npm nests each under its name; with one, it prints it alone
+    if (parsed.dependencies || parsed.devDependencies || parsed.peerDependencies || parsed.optionalDependencies) {
       return {
+        ...parsed.devDependencies,
         ...parsed.dependencies,
         ...parsed.peerDependencies,
         ...parsed.optionalDependencies,
